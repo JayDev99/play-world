@@ -208,7 +208,23 @@ function ac(){if(!S.settings.sound)return null;try{AC=AC||new (window.AudioConte
 function tone(f,d=.25,type='triangle',vol=.25,when=0){const a=ac();if(!a)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
 function noise(d=.15,vol=.4,hp=800){const a=ac();if(!a)return;const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);const s=a.createBufferSource(),g=a.createGain(),f=a.createBiquadFilter();f.type='highpass';f.frequency.value=hp;s.buffer=b;g.gain.value=vol;s.connect(f).connect(g).connect(a.destination);s.start()}
 const sfx={tap:()=>tone(660,.08,'sine',.15),pop:()=>{noise(.12,.5,1200);tone(900,.1,'square',.08)},ding:()=>{tone(880,.15);tone(1320,.3,'triangle',.2,.08)},oops:()=>{tone(300,.18,'sine',.2);tone(240,.25,'sine',.2,.12)},yay:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.3,'triangle',.22,i*.1)),flip:()=>tone(520,.07,'sine',.12)};
-function say(t){if(!S.settings.sound||!S.settings.speech)return;try{const s=window.speechSynthesis;if(!s)return;s.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.9;u.pitch=1.3;s.speak(u)}catch(e){}}
+const NUMW=['One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'];
+const VO={map:null,buf:{},cur:null,load:null};
+const vkey=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,'');
+function voIndex(){return VO.load||(VO.load=fetch('voice/index.json').then(r=>r.ok?r.json():{}).then(m=>{VO.map=m;return m}).catch(()=>VO.map={}))}
+function voBuf(k){const a=ac();if(!a||!VO.map?.[k])return Promise.resolve(null);return VO.buf[k]||(VO.buf[k]=fetch('voice/'+VO.map[k]).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).catch(()=>{delete VO.buf[k];return null}))}
+let bestVoice;
+function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));const score=v=>(/natural|neural|premium|enhanced|siri/i.test(v.name)?8:0)+(/samantha|ava|allison|aria|jenny|zira|google us english|karen|moira|serena/i.test(v.name)?4:0)+(/en[-_]US/i.test(v.lang)?2:0)+(v.localService?1:0);bestVoice=vs.sort((a,b)=>score(b)-score(a))[0]}catch(e){}}
+try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice()}catch(e){}
+function sayTTS(t){try{const s=window.speechSynthesis;if(!s)return;s.cancel();const u=new SpeechSynthesisUtterance(t);if(!bestVoice)pickVoice();if(bestVoice)u.voice=bestVoice;u.rate=.95;u.pitch=1.1;s.speak(u)}catch(e){}}
+let sayId=0;
+function say(t){if(!S.settings.sound||!S.settings.speech)return;const id=++sayId,k=vkey(t),t0=performance.now();
+ try{speechSynthesis.cancel()}catch(e){}
+ if(VO.cur){try{VO.cur.stop()}catch(e){}VO.cur=null}
+ voIndex().then(m=>{if(id!==sayId)return;if(!m[k]){sayTTS(t);return}
+  voBuf(k).then(b=>{if(id!==sayId)return;const a=ac();if(!b||!a){sayTTS(t);return}if(performance.now()-t0>2500)return;const src=a.createBufferSource(),g=a.createGain();g.gain.value=1;src.buffer=b;src.connect(g).connect(a.destination);src.start();VO.cur=src})})}
+function voPreload(){voIndex().then(m=>{const ks=Object.keys(m);let i=0;const step=()=>{if(i>=ks.length)return;voBuf(ks[i++]).then(()=>setTimeout(step,30))};step()})}
+addEventListener('pointerdown',()=>{if(!VO.pre){VO.pre=1;setTimeout(voPreload,500)}},{once:false,capture:true});
 
 /* ---------- avatar ---------- */
 function avatarSVG(a){
@@ -272,7 +288,7 @@ function who(){
  app.innerHTML=`<div class="view who"><h1 class="white">Who's playing?</h1>
  <div class="players">${S.profiles.map((p,i)=>`<button class="player" data-i="${i}">${avatarSVG(p.avatar)}<span>${esc(p.name)}</span><span class="star">★ ${p.stars}</span></button>`).join('')}</div>
  <div style="margin-top:10px">${gateBtn()}</div></div>`;
- app.querySelectorAll('.player').forEach(b=>b.onclick=()=>{S.cur=+b.dataset.i;save();sfx.ding();sessionStart=Date.now();breakShown=false;go('hub')});
+ app.querySelectorAll('.player').forEach(b=>b.onclick=()=>{S.cur=+b.dataset.i;save();sfx.ding();say("Hi friend! Let's play!");sessionStart=Date.now();breakShown=false;go('hub')});
  bindGate();
 }
 function topbar(){
@@ -305,7 +321,7 @@ function avatar(){
   $('#home').onclick=$('#done').onclick=()=>{sfx.yay();save();go('hub')};
   $('#swap').onclick=()=>{save();go('who')};
   app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
-   if(b.dataset.need){sfx.oops();say(`Get ${b.dataset.need} stars to unlock this!`);toast(`Earn ★${b.dataset.need} to unlock!`);return}
+   if(b.dataset.need){sfx.oops();say('Earn more stars to unlock this!');toast(`Earn ★${b.dataset.need} to unlock!`);return}
    const k=b.dataset.k;a[k]=k==='color'?+b.dataset.v:b.dataset.v;sfx.tap();save();const y=app.querySelector('.view').scrollTop;render();app.querySelector('.view').scrollTop=y});
  };render();
 }
@@ -368,7 +384,7 @@ function game(id){
  const finish=(stars,msg)=>{
   const p=P(),before=p.stars;p.stars+=stars;p.best[id]=Math.max(p.best[id]||0,stars);save();
   const unlocked=HATS.filter(h=>h[1]>before&&h[1]<=p.stars).map(h=>h[2]);
-  sfx.yay();say(stars===3?'Amazing! Three stars!':'Great job! You got '+stars+(stars===1?' star!':' stars!'));
+  sfx.yay();say(stars===3?'Amazing! Three stars!':stars===2?'Great job! You got two stars!':'Nice job! You got one star!');
   const o=document.createElement('div');o.className='ov';
   o.innerHTML=`<div class="panel"><h2>${stars===3?'Amazing!':stars===2?'Great job!':'Nice try!'}</h2>${msg?`<p style="margin:0;font-size:20px">${msg}</p>`:''}<div class="bigstars">${[1,2,3].map(i=>`<span class="${i<=stars?'on':''}" style="animation-delay:${i*.18}s">★</span>`).join('')}</div>${unlocked.length?`<p style="margin:0;font-size:20px;font-weight:800;color:#e0559a">New hat unlocked: ${unlocked.join(', ')}!</p>`:''}<div class="btns"><button class="btn" id="again">Play again</button><button class="btn alt" id="hm">Home</button></div></div>`;
   document.body.append(o);
@@ -487,9 +503,9 @@ G.count=(stage,finish)=>{
   const opts=new Set([n]);while(opts.size<3){const k=Math.max(1,Math.min(10,n+rnd(5)-2));opts.add(k)}
   stage.innerHTML=`<div class="center"><div class="dots">${Array.from({length:R},(_,i)=>`<i class="${i<round?(res[i]?'ok':''):i===round?'cur':''}"></i>`).join('')}</div><h3>How many ${name}?</h3><div class="items">${Array.from({length:n},(_,i)=>`<span style="animation-delay:${i*.06}s">${e}</span>`).join('')}</div><div class="choices">${shuffle([...opts]).map(k=>`<button class="choice" data-k="${k}">${k}</button>`).join('')}</div></div>`;
   say(`How many ${name}?`);
-  stage.querySelectorAll('.items span').forEach((s,i)=>s.onclick=()=>{say(String(i+1));s.animate([{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:300})});
+  stage.querySelectorAll('.items span').forEach((s,i)=>s.onclick=()=>{say(NUMW[i]);s.animate([{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:300})});
   stage.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
-   if(+b.dataset.k===n){b.classList.add('right');sfx.ding();say(`Yes! ${n} ${name}!`);res[round]=firstTry;if(firstTry)good++;round++;stage.querySelectorAll('[data-k]').forEach(x=>x.disabled=true);setTimeout(next,1400)}
+   if(+b.dataset.k===n){b.classList.add('right');sfx.ding();say(`Yes! ${NUMW[n-1]}!`);res[round]=firstTry;if(firstTry)good++;round++;stage.querySelectorAll('[data-k]').forEach(x=>x.disabled=true);setTimeout(next,1400)}
    else{firstTry=false;b.classList.remove('wrong');void b.offsetWidth;b.classList.add('wrong');sfx.oops();say('Try again! Tap each one to count.')}});
  };next();
 };
@@ -502,10 +518,10 @@ G.letters=(stage,finish)=>{
   firstTry=true;const w=deck[round];const others=shuffle(W.filter(x=>x[0]!==w[0])).slice(0,2);
   stage.innerHTML=`<div class="center"><div class="dots">${Array.from({length:R},(_,i)=>`<i class="${i<round?(res[i]?'ok':''):i===round?'cur':''}"></i>`).join('')}</div><button class="bigletter" id="L" aria-label="Hear the letter">${w[0]}<span style="font-size:.6em">${w[0].toLowerCase()}</span></button><h3>What starts with ${w[0]}?</h3><div class="choices">${shuffle([w,...others]).map(x=>`<button class="choice" data-l="${x[0]}">${x[1]}<small>${x[2]}</small></button>`).join('')}</div></div>`;
   say(`What starts with ${w[0]}?`);
-  stage.querySelector('#L').onclick=()=>say(w[0]);
+  stage.querySelector('#L').onclick=()=>say(`What starts with ${w[0]}?`);
   stage.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{
    if(b.dataset.l===w[0]){b.classList.add('right');sfx.ding();say(`${w[0]} is for ${w[2]}!`);res[round]=firstTry;if(firstTry)good++;round++;stage.querySelectorAll('[data-l]').forEach(x=>x.disabled=true);setTimeout(next,1600)}
-   else{firstTry=false;b.classList.remove('wrong');void b.offsetWidth;b.classList.add('wrong');sfx.oops();say(`That's ${b.querySelector('small').textContent}. Try again!`)}});
+   else{firstTry=false;b.classList.remove('wrong');void b.offsetWidth;b.classList.add('wrong');sfx.oops();say('Try again!')}});
  };next();
 };
 
@@ -867,7 +883,7 @@ const SHAPES={circle:'<circle cx="50" cy="50" r="40"/>',square:'<rect x="12" y="
 const shapeSVG=(k,fill,sz=80)=>`<svg viewBox="0 0 100 100" width="${sz}" height="${sz}" style="overflow:visible"><g fill="${fill}" stroke="#1d2a44" stroke-width="4" stroke-linejoin="round">${SHAPES[k]}</g></svg>`;
 G.shapes=(stage,finish)=>{const ks=Object.keys(SHAPES),cols=['#ff5d73','#ffd60a','#3d8bff','#7ed957','#b06cff','#ff8a3d'];
  quiz(stage,finish,8,()=>{const k=ks[rnd(ks.length)],opts=shuffle([k,...shuffle(ks.filter(x=>x!==k)).slice(0,2)]);
-  return{show:`<div style="opacity:.9">${shapeSVG(k,'#c9d3e3',150)}</div>`,q:`Find the ${k}!`,yes:`Yes! That's a ${k}!`,opts:opts.map(o=>({html:shapeSVG(o,cols[rnd(cols.length)],70),ok:o===k,label:o,no:`That's a ${o}. Try again!`}))}},(g,R)=>`You found ${g} of ${R} shapes right away!`)};
+  return{show:`<div style="opacity:.9">${shapeSVG(k,'#c9d3e3',150)}</div>`,q:`Find the ${k}!`,yes:`Yes! That's ${k==='oval'?'an':'a'} ${k}!`,opts:opts.map(o=>({html:shapeSVG(o,cols[rnd(cols.length)],70),ok:o===k,label:o,no:'Try again!'}))}},(g,R)=>`You found ${g} of ${R} shapes right away!`)};
 /* Copy Cat */
 G.copy=(stage,finish)=>{
  const pads=[['🐱','#ff5d73',392],['🐶','#ffd60a',494],['🐸','#7ed957',587],['🐳','#3d8bff',740]];
@@ -903,7 +919,7 @@ G.bubbles=(stage,finish)=>{
  let score=0,list=[],T=40,left=T,last=performance.now(),spawnT=0,raf,target,switchT=0,over=false;const pal=shuffle([...C]).slice(0,4);
  const pick=()=>{target=pal[rnd(pal.length)];want.innerHTML=`Pop: <span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${target[1]};vertical-align:middle;border:3px solid #1d2a44"></span> ${target[0]}`;say(`Pop the ${target[0]} bubbles!`);switchT=9};pick();
  const spawn=()=>{const c=Math.random()<.45?target:pal[rnd(pal.length)],sz=70+rnd(40),b=document.createElement('button');b.style.cssText=`position:absolute;width:${sz}px;height:${sz}px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff 0 12%,${c[1]}cc 13%,${c[1]} 70%);border:3px solid #ffffffaa;touch-action:none`;b.setAttribute('aria-label',c[0]+' bubble');const o={el:b,c,x:rnd(Math.max(1,sea.clientWidth-sz)),y:sea.clientHeight+10,v:55+Math.random()*45,ph:Math.random()*6};b.style.left=o.x+'px';
-  b.onpointerdown=e=>{e.preventDefault();if(over)return;if(o.c===target){score++;pts.textContent='Popped: '+score;sfx.pop();b.remove();o.dead=1}else{tone(250,.15,'sine',.15);b.animate([{transform:'scale(1)'},{transform:'scale(.85)'},{transform:'scale(1)'}],{duration:250});say(`That's ${o.c[0]}!`)}};sea.append(b);list.push(o)};
+  b.onpointerdown=e=>{e.preventDefault();if(over)return;if(o.c===target){score++;pts.textContent='Popped: '+score;sfx.pop();b.remove();o.dead=1}else{tone(250,.15,'sine',.15);b.animate([{transform:'scale(1)'},{transform:'scale(.85)'},{transform:'scale(1)'}],{duration:250});say("Oops, that's a different color!")}};sea.append(b);list.push(o)};
  const loop=t=>{const dt=Math.min(.05,(t-last)/1000);last=t;left-=dt;tb.style.width=Math.max(0,left/T*100)+'%';spawnT-=dt;if(spawnT<=0){spawn();spawnT=.5+Math.random()*.35}if((switchT-=dt)<=0)pick();
   list.forEach(o=>{o.y-=o.v*dt;o.ph+=dt*1.5;o.el.style.top=o.y+'px';o.el.style.transform=`translateX(${Math.sin(o.ph)*14}px)`;if(o.y<-130){o.el.remove();o.dead=1}});list=list.filter(o=>!o.dead);
   if(left<=0){over=true;finish(score>=20?3:score>=10?2:1,`You popped ${score} bubbles of the right color!`);return}raf=requestAnimationFrame(loop)};

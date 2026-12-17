@@ -1,9 +1,12 @@
 // Play World service worker: keeps the whole app working offline.
-const CACHE = 'playworld-v3';
+const CACHE = 'playworld-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './vendor/three.min.js', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(async c => {
+    await c.addAll(SHELL);
+    try { const m = await (await fetch('./voice/index.json')).json(); await c.addAll(['./voice/index.json', ...Object.values(m).map(f => './voice/' + f)]); } catch (err) {}
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
