@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Cat and mouse</title>
+<meta name="claude:search" content="A 3D hide and seek game for young children. You are a cartoon cat walking around a living room, kitchen, garden or bedroom, looking inside furniture and toys for a hiding mouse, with a cold to hot meter, squeaks to listen for and a cat's-eye view. One player, or two players taking turns to hide the mouse. Cheese and hats to win.">
+<meta name="theme-color" content="#ffbf80">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cat and mouse">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Titan+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="The room. Tap a place to walk there, or tap something to look inside."></canvas>
+
+<main id="home">
+  <h1>Cat and mouse</h1>
+  <section class="sheet" id="menu">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Players">
+        <button id="p1" aria-pressed="true">1 player</button><button id="p2" aria-pressed="false">2 players</button>
+      </div>
+      <div class="seg" id="levelSeg" role="group" aria-label="How hard">
+        <button id="easy" aria-pressed="true">Easy</button><button id="tricky" aria-pressed="false">Tricky</button>
+      </div>
+    </div>
+    <div id="rooms"></div>
+    <button class="btn plain" id="dress">Dress up the cat</button>
+  </section>
+  <section class="sheet" id="closet" hidden>
+    <div id="coats" role="group" aria-label="Cat color"></div>
+    <div id="hats" role="group" aria-label="Hats"></div>
+    <button class="btn" id="dressDone">Done</button>
+  </section>
+</main>
+
+<div id="hud" hidden>
+  <div class="top">
+    <button class="round" id="back" aria-label="Go home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z"/></svg></button>
+    <div id="heat" role="status"><b id="heatWord">Cold</b><span id="paws"></span></div>
+    <div id="cheeses" aria-label="Times found"></div>
+  </div>
+  <div class="side">
+    <button class="round" id="listen" aria-label="Listen for the mouse"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="ln" d="M16 9q2 3 0 6M18.7 6.5q4 5.5 0 11"/></svg><small>Listen</small></button>
+    <button class="round" id="eyes" aria-label="Cat eyes view" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M1.5 12Q12 1 22.5 12 12 23 1.5 12z"/><ellipse class="pupil" cx="12" cy="12" rx="2.3" ry="5"/></svg><small>Cat eyes</small></button>
+  </div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <button class="btn" id="look" hidden>Look</button>
+</div>
+<button class="round" id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3"/><circle cx="17.5" cy="16" r="3"/><path class="off" d="M3 3l18 18"/></svg></button>
+
+<div id="cover" hidden><i class="paw l"></i><i class="paw r"></i><div id="count"></div></div>
+<div id="card" hidden role="dialog" aria-live="polite"><div class="sheet"><h2 id="cardTitle"></h2><p id="cardText"></p><div id="cardArt"></div><div class="row" id="cardBtns"></div></div></div>
+<p id="note" role="status" hidden></p>
+
+<script src="vendor/three.min.js"></script>
+<script src="models.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
