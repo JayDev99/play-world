@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A 3D hide and seek game for young children. You are a cartoon cat walking around a living room, kitchen, garden or bedroom, looking inside furniture and toys for a hiding mouse, with a cold to hot meter, squeaks to listen for and a cat's-eye view. One player, or two players taking turns to hide the mouse. Cheese and hats to win.">
 <meta name="theme-color" content="#ffbf80">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cat and mouse">
 <link rel="manifest" href="manifest.webmanifest">
@@ -32,7 +33,10 @@
       </div>
     </div>
     <div id="rooms"></div>
-    <button class="btn plain" id="dress">Dress up the cat</button>
+    <div class="row">
+      <button class="btn plain" id="dress">Dress up the cat</button>
+      <button class="btn plain" id="full" hidden>Full screen</button>
+    </div>
   </section>
   <section class="sheet" id="closet" hidden>
     <div id="coats" role="group" aria-label="Cat color"></div>

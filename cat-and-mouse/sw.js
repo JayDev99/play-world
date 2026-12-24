@@ -1,6 +1,6 @@
 // Cat and mouse service worker: keeps the whole game working offline.
 // Play World lives on the same site, so only touch caches that start with our own name.
-const PREFIX = 'catmouse-', CACHE = PREFIX + 'v1';
+const PREFIX = 'catmouse-', CACHE = PREFIX + 'v2';
 const VOICE = ['go', 'count', 'ready', 'warm', 'close', 'cold', 'found', 'nope', 'sock', 'yarn', 'duck', 'fly', 'listen', 'hat', 'hide', 'pass', 'move'];
 const FILES = ['./', './index.html', './style.css', './models.js', './game.js', './manifest.webmanifest', './vendor/three.min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', ...VOICE.map(v => `./voice/${v}.mp3`)];

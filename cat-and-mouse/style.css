@@ -71,3 +71,5 @@ h2{font:400 clamp(28px,6vmin,42px)/1.05 "Titan One","Baloo 2",sans-serif;color:v
 #note{position:fixed;left:50%;top:calc(82px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:8px 22px;font-weight:800;font-size:21px;pointer-events:none;text-align:center;max-width:90vw}
 @media(max-width:560px){#note{top:calc(136px + env(safe-area-inset-top))}#card.clear{padding-top:calc(136px + env(safe-area-inset-top))}}
 @media(prefers-reduced-motion:reduce){.paw{animation:none}}
+@media(max-width:560px) and (min-height:481px){#menu{gap:10px;padding:12px}#menu .row{gap:8px;flex-wrap:nowrap}#menu .seg button{padding:0 9px;font-size:16px;white-space:nowrap}#menu .btn{padding:4px 14px;font-size:16px}}
+@media(max-width:360px){h1{font-size:26px}#menu .seg button{padding:0 7px;font-size:14px}#rooms button{font-size:16px;padding:8px 6px}#rooms svg{width:36px;height:36px}#menu .btn{font-size:14px;padding:4px 10px}}

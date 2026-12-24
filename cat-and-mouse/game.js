@@ -75,7 +75,8 @@ const ROOM_ART = {
 
 /* ---------- 3D setup ---------- */
 const game = {phase: 'home', room: null, mouseAt: -1, found: 0, wrong: 0, idle: 0, eyes: false, target: null, heat: -1, heatSaid: 0, spoke: 0, listens: 0, busy: false, run: 0, first: false};
-let renderer;
+const cv = $('cv');
+let renderer, viewW = innerWidth, viewH = innerHeight; // the size the canvas really has, also in a home screen app
 try { renderer = new T.WebGLRenderer({canvas: $('cv'), antialias: (devicePixelRatio || 1) < 2, powerPreference: 'high-performance'}); }
 catch (e) { note('This device can\'t show the 3D rooms. Try another phone, tablet or computer.', 0); throw e; }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -369,7 +370,7 @@ function moveCamera(dt) {
   paws.visible = eyes; paws.scale.set(tall ? 0.6 : 1, tall ? 0.8 : 1, 1); paws.position.y = tall ? -0.2 : 0;
   if (game.phase === 'home') {
     // The cat stands in the free space above the menu (or beside it on a phone held sideways).
-    const wide = innerHeight <= 480; fov = 40;
+    const wide = viewH <= 480; fov = 40;
     wantPos.set(cat.x + (wide ? 3 : 0), 1.9, cat.z + (tall ? 8.6 : 8)); wantAt.set(cat.x + (wide ? 3 : 0), wide ? 1 : tall ? 0 : -0.1, cat.z);
   } else if (game.phase === 'pick') { fov = tall ? 66 : 46; const far = Math.max(1, 1.12 / camera.aspect); wantPos.set(0, 10.5 * (tall ? far * 0.72 : far), 11.5 * (tall ? far * 0.72 : far)); wantAt.set(0, 0, tall ? -2 : -0.9); }
   else if (eyes) {
@@ -388,20 +389,21 @@ function moveCamera(dt) {
   lamp.position.set(cat.x, 2.6, cat.z + 0.6);
 }
 function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false);
+  const w = viewW = cv.clientWidth || innerWidth, h = viewH = cv.clientHeight || innerHeight; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix(); snapCamera = true;
 }
 addEventListener('resize', resize);
+if (window.ResizeObserver) { const sized = new ResizeObserver(() => { if (cv.clientWidth !== viewW || cv.clientHeight !== viewH) resize(); }); sized.observe(cv); }
 
 /* ---------- touch, mouse and keys ---------- */
-const cv = $('cv'), ray = new T.Raycaster(); let down = null;
+const ray = new T.Raycaster(); let down = null;
 function hitAt(px, py) {
-  ray.setFromCamera(new T.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), camera);
+  ray.setFromCamera(new T.Vector2(px / viewW * 2 - 1, 1 - py / viewH * 2), camera);
   const hit = ray.intersectObjects(game.room.g.children, true)[0]; if (!hit) return null;
   if (hit.object.userData.spot !== undefined) return {spot: game.room.spots[hit.object.userData.spot]};
   // Little fingers miss: a tap close to something counts as that thing.
   const v = new T.Vector3(); let best = null, bd = 64;
-  for (const s of game.room.spots) { v.set(s.x, 0.6, s.z).project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * innerWidth - px, (1 - v.y) / 2 * innerHeight - py); if (d < bd) { bd = d; best = s; } }
+  for (const s of game.room.spots) { v.set(s.x, 0.6, s.z).project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * viewW - px, (1 - v.y) / 2 * viewH - py); if (d < bd) { bd = d; best = s; } }
   return best ? {spot: best} : {point: hit.point};
 }
 cv.addEventListener('pointerdown', e => { audio(); down = {x: e.clientX, y: e.clientY, lx: e.clientX, id: e.pointerId, far: 0}; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
@@ -458,6 +460,28 @@ $('closet').onclick = e => { const b = e.target.closest('[data-c],[data-h]'); if
 $('dress').onclick = () => { sfx.meow(); $('menu').hidden = true; $('closet').hidden = false; };
 $('dressDone').onclick = () => { sfx.tap(); $('menu').hidden = false; $('closet').hidden = true; };
 document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : save.sound && AC.resume(); });
+
+/* ---------- filling the whole screen ----------
+   From the home screen the game already has the whole screen, so the button only shows in a browser.
+   Android and computers can install or go full screen from here. iPhone and iPad need the Share menu. */
+const asApp = navigator.standalone || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches);
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+const framed = window.self !== window.top;
+let installAsk = null;
+function fullButton() {
+  $('full').hidden = !!asApp || !!document.fullscreenElement || !(installAsk || apple && !framed || document.fullscreenEnabled);
+  $('full').textContent = installAsk || apple && !framed ? 'Add to home screen' : 'Full screen';
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installAsk = e; fullButton(); });
+addEventListener('appinstalled', () => { installAsk = null; fullButton(); });
+document.addEventListener('fullscreenchange', fullButton);
+$('full').onclick = () => {
+  sfx.tap();
+  if (installAsk) { const ask = installAsk; installAsk = null; ask.prompt(); ask.userChoice.finally(fullButton); }
+  else if (apple && !framed) card('Play on the whole screen', 'Tap the Share button (it may be under the three dots), then Add to Home Screen, then Add. Open the game from its new cat picture.', [['Got it', () => { $('card').hidden = true; }]]);
+  else document.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {});
+};
+fullButton();
 
 /* ---------- start ---------- */
 $('paws').innerHTML = PAW.repeat(5); $('sound').setAttribute('aria-pressed', save.sound);
