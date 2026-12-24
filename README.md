@@ -9,3 +9,10 @@ Kids pick a player, design their own buddy, and walk around a little world with 
 - Grown-ups area: hold the "Grown-ups" button for 3 seconds.
 
 Everything lives in `index.html`, with `manifest.webmanifest`, `sw.js` and `icons/`. No build step.
+
+## Cat and mouse
+
+A second, separate game in `cat-and-mouse/`, with its own icon, install and offline cache. You are the cat, and a mouse is hiding somewhere in the living room, kitchen, garden or bedroom. One player, or two taking turns to hide the mouse.
+
+- `models.js` builds the cat, the mouse, the rooms and the 28 hiding places; `game.js` has the rules, controls and sound.
+- Bump `CACHE` in `cat-and-mouse/sw.js` on each release.
