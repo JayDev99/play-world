@@ -16,3 +16,11 @@ A second, separate game in `cat-and-mouse/`, with its own icon, install and offl
 
 - `models.js` builds the cat, the mouse, the rooms and the 28 hiding places; `game.js` has the rules, controls and sound.
 - Bump `CACHE` in `cat-and-mouse/sw.js` on each release.
+
+## Runway Stars
+
+A third, separate game in `runway-stars/`, with its own icon, install and offline cache. Each round has a theme: dress a 3D model, walk the runway, strike poses, and five random made-up voters give star scores. Most stars wins. One or two players, free dress-up, and a lookbook of saved outfits.
+
+- `doll.js` builds the model (body, face, hair, fabrics); `wardrobe.js` has every piece of clothing and the themes; `stage.js` has the dressing room, runway and poses; `game.js` has the rules, controls and sound.
+- To add clothes, add an entry to a rack in `wardrobe.js`. Its picture on the rack is drawn from the 3D model.
+- Bump `CACHE` in `runway-stars/sw.js` on each release.
