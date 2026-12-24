@@ -103,6 +103,15 @@ h2{font:400 clamp(20px,4.6vmin,34px)/1.05 Chango,"Baloo 2",sans-serif}
 @keyframes wag{from{transform:rotate(-3deg)}to{transform:rotate(3deg) scale(1.05)}}
 
 #house{position:fixed;inset:0;pointer-events:none}#house>*{pointer-events:auto}
+#views{position:absolute;right:calc(14px + var(--sr));top:calc(150px + var(--st));display:grid;gap:12px}#views [aria-pressed=true]{background:var(--lemon)}
+#map{position:absolute;inset:0;background:linear-gradient(#bfe9ff 60%,#8ed86f 60%);overflow-y:auto;touch-action:pan-y;padding:calc(84px + var(--st)) calc(12px + var(--sr)) calc(20px + var(--sb)) calc(12px + var(--sl))}
+#front{width:min(100%,940px);margin:0 auto;background:#fff4e4;border-radius:0 0 18px 18px;padding:12px 16px 20px;position:relative;margin-top:clamp(36px,9vw,80px);box-shadow:0 8px 0 #0002}
+#front::before{content:"";position:absolute;left:-10px;right:-10px;bottom:100%;height:clamp(40px,9vw,84px);background:#6f63c9;clip-path:polygon(9% 0,91% 0,100% 100%,0 100%)}
+#front h2{text-align:center;margin:0 0 12px}
+#rooms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#rooms button{background:#fff;border-radius:18px;padding:7px 7px 10px;box-shadow:0 4px 0 #0002;font-size:18px;line-height:1.1;display:flex;flex-direction:column;gap:7px}#rooms .here{box-shadow:0 0 0 5px var(--teal)}
+#rooms i{height:96px;border-radius:13px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}#rooms canvas{width:31%;aspect-ratio:1}#rooms span{width:100%;text-align:center}
+#rooms .more{background:var(--lemon);align-items:center;justify-content:center;min-height:80px}
 #roomBar{position:absolute;top:calc(12px + var(--st));left:calc(80px + var(--sl));right:calc(80px + var(--sr));display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
 #roomBar b{background:var(--cream);border-radius:99px;padding:8px 16px;font-size:19px;white-space:nowrap}
 #roomBar .round{width:50px;height:50px}
@@ -164,11 +173,13 @@ h2{font:400 clamp(20px,4.6vmin,34px)/1.05 Chango,"Baloo 2",sans-serif}
   #jobList{grid-template-columns:repeat(2,minmax(0,1fr))}#jobs h2{margin-top:66px}
   #tillHint{top:calc(84px + var(--st))}
   #lookBar{top:calc(80px + var(--st));left:calc(14px + var(--sl));right:14px}
+  #rooms{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}#rooms button{font-size:15px;padding:5px 5px 8px}#rooms i{height:78px}
   #roomBar{top:calc(80px + var(--st));left:8px;right:8px;gap:7px}
 }
 @media(orientation:landscape) and (max-height:480px){
   h1{font-size:64px}#home{padding-top:calc(12px + var(--st))}#home .sheet{gap:9px;padding:10px;width:360px;max-height:calc(100% - 20px);right:calc(80px + var(--sr))}#home h1{width:calc(100% - 440px)}
   .btn{min-height:46px;font-size:18px}.btn.big{min-height:54px;font-size:24px}.btn.plain{min-height:42px;font-size:16px}#kids canvas{width:46px;height:46px}
+  #views{top:calc(76px + var(--st))}
   #tray{height:calc(92px + var(--sb));padding-block:8px}#tray button{width:74px;height:74px}#tray canvas{width:70px;height:70px}#tools{bottom:calc(100px + var(--sb))}
   #tillBtns{bottom:calc(12px + var(--sb))}#scan{min-height:56px}#pays{bottom:calc(12px + var(--sb))}#payCard{transform-origin:bottom;width:200px;height:112px}#payCard i{top:42px}
   #jobList canvas{width:110px}#jobHint{top:calc(16px + var(--st));font-size:17px;max-width:46vw}#order{top:calc(82px + var(--st))}[data-screen=bake] #picks{left:auto;width:50%;bottom:20px}[data-screen=stock] #job{padding-top:calc(76px + var(--st));gap:10px}[data-screen=stock] #spots{width:440px}

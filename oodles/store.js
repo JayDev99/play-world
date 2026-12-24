@@ -202,20 +202,45 @@ const stand = modelMesh(() => { cyl('C', .95, 1.05, .22, 0, -.11, 0); ring('T', 
 
 /* ---------- rooms at home ---------- */
 const house = lights(new T.Scene(), .97); house.background = new T.Color('#bfe9ff');
-const ROOMS = [['Pink room', '#ffc6dd', '#ff8fbd', '#f1c48f', 'heart'], ['Sky room', '#bfe6ff', '#6fbdf2', '#fff0cf', 'star'], ['Garden', '#a9e2ff', '#5cc46a', '#8ed86f', 'flower'], ['Lilac room', '#dccbff', '#a985ef', '#e8d5ff', 'star'], ['Sunny room', '#ffe79a', '#ffb52e', '#d99a5b', 'flower'], ['Night room', '#3f3a7d', '#6f63c9', '#5a4b9a', 'star']];
-const ROOM = {x: 4.4, z: 3.4}; let shellG = null;
+const ROOMS = [['Pink room', '#ffc6dd', '#ff8fbd', '#f1c48f', 'heart'], ['Sky room', '#bfe6ff', '#6fbdf2', '#fff0cf', 'star'], ['Garden', '#a9e2ff', '#5cc46a', '#8ed86f', 'flower'], ['Lilac room', '#dccbff', '#a985ef', '#e8d5ff', 'star'], ['Sunny room', '#ffe79a', '#ffb52e', '#d99a5b', 'flower'], ['Night room', '#3f3a7d', '#6f63c9', '#5a4b9a', 'star'],
+  ['Grand hall', '#fff1dc', '#e2b04a', '#f6e6d2', 'star', '#e9c9b4'], ['Ballroom', '#ffd9ec', '#d9579b', '#ffffff', 'heart', '#ffb7d8'], ['Library', '#b98a5e', '#7b4a2c', '#c98d57', 'star'], ['Kitchen', '#d6f7ea', '#2fb48c', '#ffffff', 'flower', '#9fe3cc'], ['Playroom', '#ffd9a8', '#ff7a45', '#ffe9c9', 'star', '#8ad8ff'], ['Ocean room', '#a5e9ee', '#1d9fb3', '#f7e3b5', 'heart']];
+const HALL = 6, GARDEN = 2, ROOM = {x: 8, z: 6}, DOOR = 6.1; let shellG = null; // DOOR: how far each back door is from the middle
 function buildRoom(look) {
-  toss(shellG); const [, wall, trim, floor, motif] = ROOMS[look % ROOMS.length], garden = motif === 'flower' && look % ROOMS.length === 2; shellG = new T.Group(); house.add(shellG); house.background.set(garden ? '#bfe9ff' : '#fff1d9');
-  const X = ROOM.x + .3, Z = ROOM.z + .3, dark = look % ROOMS.length === 5, line = '#' + new T.Color(floor).multiplyScalar(.85).getHexString();
+  look %= ROOMS.length; toss(shellG); const [, wall, trim, floor, motif, tile] = ROOMS[look], garden = look === GARDEN, hall = look === HALL; shellG = new T.Group(); house.add(shellG); house.background.set(garden ? '#bfe9ff' : '#fff1d9');
+  const X = ROOM.x + .3, Z = ROOM.z + .3, H = 6, dark = look === 5, line = '#' + new T.Color(floor).multiplyScalar(.85).getHexString();
   shellG.add(modelMesh(() => {
     box(floor, X * 2 + .4, .3, Z * 2 + .4, 0, -.151, 0, .05);
-    if (garden) { for (let i = 0; i < 15; i++) { const x = -X + i * X / 7; box('#ffffff', .4, 1.3, .1, x, .65, -Z, .04); cone('#ffffff', .24, .25, x, 1.4, -Z); } box('#ffffff', X * 2, .12, .08, 0, .8, -Z - .06, .02); two(s => { for (let i = 0; i < 6; i++) ball(['#5cc46a', '#4bb35c'][i % 2], .5, s * X, .3, -Z + .5 + i * 1.15, .8, 1, 1); }); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.sqrt(i / 26); flat(['#ffffff', '#ff8fbd', '#ffd02e'][i % 3], 'flower', .1, .02, Math.sin(a) * r * 4.2, .02, Math.cos(a) * r * 3.2, -PI / 2); } ball('#ffffff', .6, -2.8, 4.1, -Z - 2, 1.8, .7, .6); ball('#ffffff', .5, 2.6, 4.7, -Z - 2, 1.8, .7, .6); ball('#ffd02e', .7, .4, 4.9, -Z - 2.4); }
-    else { box(wall, X * 2 + .4, 3.9, .2, 0, 1.95, -Z, .02); two(s => box(wall, .2, 3.9, Z * 2, s * (X + .1), 1.95, 0, .02)); box(trim, X * 2, .28, .08, 0, .16, -Z + .12, .02); two(s => box(trim, .08, .28, Z * 2, s * X, .16, 0, .02)); for (let i = 0; i < 18; i++) flat(i % 2 ? '#ffffff' : trim, motif, .15, .03, -3.95 + (i % 9) * .99, 3.4 - Math.floor(i / 9) * .75 - (i % 2) * .3, -Z + .12);
-      box('#ffffff', 1.9, 1.5, .1, 2.4, 2, -Z + .12, .04); box(dark ? '#1e2458' : '#aee6ff', 1.66, 1.26, .1, 2.4, 2, -Z + .15, .02); ball(dark ? '#fff3b8' : '#ffd02e', .2, 2.85, 2.35, -Z + .2, 1, 1, .2); box('#ffffff', .06, 1.3, .12, 2.4, 2, -Z + .17, 0); box('#ffffff', 1.7, .06, .12, 2.4, 2, -Z + .17, 0);
-      box(trim, 1.15, 2.2, .1, -3.1, 1.1, -Z + .12, .04); box('#ffffff', .9, .8, .08, -3.1, 1.6, -Z + .16, .03); box('#ffffff', .9, .8, .08, -3.1, .62, -Z + .16, .03); ball(GOLD, .06, -2.68, 1.1, -Z + .22);
-      for (let i = 0; i < 8; i++) box(line, .03, .01, Z * 2, -3.9 + i * 1.12, .004, 0, 0); }
-  }, 'room' + look % ROOMS.length, {}, 1));
+    if (garden) return buildGarden(X, Z);
+    // Big square floor tiles in the fancy rooms, long boards in the others.
+    if (tile) { for (let i = 0; i < 16; i++) for (let k = 0; k < 12; k++) if ((i + k) % 2) box(tile, 1, .01, 1, i - 7.5, .003, k - 5.5, 0); } else for (let i = 0; i < 15; i++) box(line, .03, .01, Z * 2, -7.84 + i * 1.12, .004, 0, 0);
+    if (hall) { // The way upstairs, seen through a wide arch.
+      two(s => box(wall, X - 2.1, H, .2, s * (X + 2.3) / 2, H / 2, -Z, .02)); box(wall, 4.6, 1.3, .2, 0, H - .65, -Z, .02); box('#ffe6c4', 5, H - .8, .2, 0, H / 2 - .4, -Z - 4.4, 0); two(s => box('#ffe6c4', .2, H, 4.4, s * 2.35, H / 2, -Z - 2.2, 0)); box(floor, 4.6, .3, 4.4, 0, -.151, -Z - 2.2, 0);
+      for (let i = 0; i < 9; i++) { const h = .34 * (i + 1); box('#ffffff', 3.9, h, .4, 0, h / 2, -Z - .5 - i * .4, .02); box('#e8455f', 2, .03, .42, 0, h + .015, -Z - .5 - i * .4, 0); box('#e8455f', 2, .34, .03, 0, h - .17, -Z - .29 - i * .4, 0); two(s => { pole(trim, .05, .9, s * 1.85, h + .45, -Z - .5 - i * .4); ball(trim, .08, s * 1.85, h + .92, -Z - .5 - i * .4); }); }
+      two(s => { cyl('#ffffff', .24, .28, H - 1.3, s * 2.35, (H - 1.3) / 2, -Z + .2); cyl(trim, .36, .36, .2, s * 2.35, .1, -Z + .2); cyl(trim, .36, .36, .2, s * 2.35, H - 1.35, -Z + .2); }); box('#e8455f', 2, .02, Z * 2 - .3, 0, .012, 0, 0);
+    } else {
+      box(wall, X * 2 + .4, H, .2, 0, H / 2, -Z, .02); box(trim, 2.7, 3, .1, 0, 2.9, -Z + .12, .06); box('#ffffff', 2.4, 2.7, .1, 0, 2.9, -Z + .15, .05); box(wall, 2.1, 2.4, .1, 0, 2.9, -Z + .18, .04); flat(GOLD, motif, .75, .12, 0, 2.9, -Z + .27);
+    }
+    two(s => box(wall, .2, H, Z * 2, s * (X + .1), H / 2, 0, .02));
+    const sides = f => { if (hall) two(s => f(X - 2.7, s * (X + 2.7) / 2)); else f(X * 2, 0); };
+    sides((w, x) => { box(trim, w, .34, .08, x, .18, -Z + .12, .02); box('#ffffff', w, .1, .1, x, 1.25, -Z + .12, .02); }); box(trim, X * 2, .3, .16, 0, H - .15, -Z + .14, .03); two(s => { box(trim, .08, .34, Z * 2, s * X, .18, 0, .02); box('#ffffff', .1, .1, Z * 2, s * X, 1.25, 0, .02); box(trim, .16, .3, Z * 2, s * X, H - .15, 0, .03); for (let i = 0; i < 6; i++) add(i % 2 ? '#ffffff' : trim, geo('m' + motif, () => { const h = new T.Shape(); SHAPES[motif](h); return new T.ExtrudeGeometry(h, {depth: .2, bevelEnabled: false, curveSegments: 8}); }), s * X, 3.4 + (i % 2) * .7, -4.6 + i * 1.8, 0, -s * PI / 2, 0, .24, .24, .24); });
+    // Tall windows with curtains, and a double door on each side that leads to the next room.
+    two(s => { const x = s * 3.55; box('#ffffff', 1.7, 3, .1, x, 3.2, -Z + .12, .04); box(dark ? '#1e2458' : '#aee6ff', 1.46, 2.76, .1, x, 3.2, -Z + .15, .02); ball(dark ? '#fff3b8' : '#ffd02e', .2, x + s * .35, 4.1, -Z + .2, 1, 1, .2); box('#ffffff', .06, 2.8, .12, x, 3.2, -Z + .17, 0); two(k => box('#ffffff', 1.5, .06, .12, x, 3.2 + k * .5, -Z + .17, 0)); two(k => box(trim, .3, 3.5, .14, x + k * .95, 3.1, -Z + .22, .06)); box(GOLD, 2.4, .08, .08, x, 4.9, -Z + .24, .03); two(k => ball(GOLD, .09, x + k * 1.2, 4.9, -Z + .24)); });
+    two(s => { const x = s * DOOR; box(trim, 2.3, 3.7, .12, x, 1.85, -Z + .13, .05); two(k => { box('#ffffff', .98, 3.4, .1, x + k * .51, 1.72, -Z + .17, .03); box(wall, .66, 1.3, .06, x + k * .51, 2.5, -Z + .22, .03); box(wall, .66, 1, .06, x + k * .51, .95, -Z + .22, .03); ball(GOLD, .08, x + k * .14, 1.65, -Z + .28); }); flat(GOLD, motif, .24, .06, x, 4.1, -Z + .16); });
+    // A chandelier up by the back wall, out of the way of the furniture.
+    pole(GOLD, .03, 1, 0, H - .4, -Z + 1.7); ring(GOLD, .8, .05, 0, H - .95, -Z + 1.7, PI / 2); for (let i = 0; i < 8; i++) { const a = i * PI / 4, x = Math.sin(a) * .8, z = -Z + 1.7 + Math.cos(a) * .8; pole('#ffffff', .05, .22, x, H - .8, z); ball('#ffe88a', .08, x, H - .62, z, 1, 1.4, 1); ball('#dff6ff', .06, x, H - 1.1, z); } ball('#dff6ff', .16, 0, H - 1.1, -Z + 1.7);
+  }, 'room' + look, {}, 1));
 }
+// Outside: the grounds, with the mansion itself behind the fence.
+function buildGarden(X, Z) {
+  for (let i = 0; i < 25; i++) { const x = -X + i * X / 12; if (Math.abs(Math.abs(x) - DOOR) < 1) continue; box('#ffffff', .4, 1.3, .1, x, .65, -Z, .04); cone('#ffffff', .24, .25, x, 1.4, -Z); } for (const [x, w] of [[0, 10], [-7.7, 1.2], [7.7, 1.2]]) box('#ffffff', w, .12, .08, x, .8, -Z - .06, .02);
+  two(s => { for (let i = 0; i < 11; i++) ball(['#5cc46a', '#4bb35c'][i % 2], .5, s * X, .3, -Z + .5 + i * 1.15, .8, 1, 1); two(k => { box('#ffffff', .4, 2, .4, s * DOOR + k * 1.05, 1, -Z, .05); ball(GOLD, .22, s * DOOR + k * 1.05, 2.15, -Z); box('#e9d7ff', .9, 1.5, .08, s * DOOR + k * .46, .8, -Z, .04); }); });
+  for (let i = 0; i < 48; i++) { const a = i * 2.4, r = Math.sqrt(i / 48); flat(['#ffffff', '#ff8fbd', '#ffd02e'][i % 3], 'flower', .1, .02, Math.sin(a) * r * 7.6, .02, Math.cos(a) * r * 5.6, -PI / 2); }
+  box('#7ccb62', 160, .2, 90, 0, -.42, 0, 0); const z = -Z - 5; box('#fff4e4', 15, 5.2, 3, 0, 2.6, z, .05); box('#ffffff', 15.4, .3, 3.3, 0, 5.3, z, .04); box('#6f63c9', 14.6, 1, 2.6, 0, 5.9, z, .3); two(s => { box('#ffe9d2', 3, 6.2, 3.6, s * 8, 3.1, z, .05); cone('#6f63c9', 2.4, 2, s * 8, 7.2, z); });
+  for (let i = -3; i < 4; i++) for (let k = 0; k < 2; k++) if (i || k) { box('#ffffff', 1.1, 1.5, .1, i * 1.95, 1.6 + k * 2.2, z + 1.5, .04); box('#9fdcff', .86, 1.26, .1, i * 1.95, 1.6 + k * 2.2, z + 1.54, .03); } box('#d9579b', 1.4, 2.3, .12, 0, 1.15, z + 1.55, .05); two(s => { cyl('#ffffff', .16, .18, 2.7, s * 1.1, 1.35, z + 2.1); }); box('#ffffff', 2.8, .3, 1.1, 0, 2.8, z + 2, .04);
+  ball('#ffffff', .6, -6.8, 7.4, z - 3, 1.8, .7, .6); ball('#ffffff', .5, 5.6, 8.2, z - 3, 1.8, .7, .6);
+}
+// Faint lines on the floor that show where things line up while you move them.
+const lines = (() => { const p = []; for (let x = -ROOM.x; x <= ROOM.x; x++) p.push(x, .02, -ROOM.z, x, .02, ROOM.z); for (let z = -ROOM.z; z <= ROOM.z; z++) p.push(-ROOM.x, .02, z, ROOM.x, .02, z); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); return new T.LineSegments(g, new T.LineBasicMaterial({color: '#ffffff', transparent: true, opacity: .75, depthWrite: false})); })(); lines.visible = false; house.add(lines);
 
 /* ---------- pictures of the goods, drawn from the 3D models ---------- */
 const picS = lights(new T.Scene()), picC = new T.OrthographicCamera(-.6, .6, .6, -.6, .1, 30);
