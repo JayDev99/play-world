@@ -15,6 +15,7 @@ h2{font:400 clamp(20px,4.6vmin,34px)/1.05 Chango,"Baloo 2",sans-serif}
 .btn{min-height:58px;padding:6px 24px;border-radius:20px;background:var(--lemon);box-shadow:0 6px 0 var(--lemon2);font-weight:800;font-size:21px;line-height:1.1}
 .btn.big{font-size:30px;min-height:76px;width:100%;background:var(--coral);color:#fff;box-shadow:0 7px 0 #c23c2b}
 .btn.teal{background:var(--teal);color:#fff;box-shadow:0 6px 0 var(--teal2);padding:6px 10px}
+.btn.gold{padding:6px 10px}
 .btn.plain{background:#fff;box-shadow:0 5px 0 var(--line);font-size:18px;min-height:50px;padding:6px 14px}
 .btn.small{min-height:46px}
 .btn:active,.round:active,#cartBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #0003}
@@ -94,7 +95,9 @@ h2{font:400 clamp(20px,4.6vmin,34px)/1.05 Chango,"Baloo 2",sans-serif}
 #tillHint{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;top:calc(16px + var(--st));text-align:center;font:400 clamp(17px,4.4vmin,32px)/1.1 Chango,"Baloo 2",sans-serif;pointer-events:none!important;padding:12px 24px;background:var(--cream);border-radius:99px}#tillHint:empty{display:none}
 #tillBtns{position:absolute;left:0;right:0;bottom:calc(28px + var(--sb))}
 #scan{min-width:170px;min-height:80px;font-size:30px}
-#payCard{position:absolute;left:50%;bottom:calc(30px + var(--sb));width:250px;height:156px;margin-left:-125px;border-radius:20px;background:linear-gradient(120deg,#8a4fe6,#ff6fae);color:#fff;box-shadow:0 8px 0 #0003;text-align:left;animation:wag 1s infinite alternate ease-in-out;transition:transform .5s}
+#pays{position:absolute;left:0;right:0;bottom:calc(22px + var(--sb));display:flex;flex-wrap:wrap;gap:18px 26px;justify-content:center;align-items:center;pointer-events:none!important}#pays>*{pointer-events:auto}
+#payWallet:disabled{background:#fff;box-shadow:0 5px 0 var(--line);font-size:17px;min-height:50px;cursor:default}
+#payCard{position:relative;flex:none;width:250px;height:156px;border-radius:20px;background:linear-gradient(120deg,#8a4fe6,#ff6fae);color:#fff;box-shadow:0 8px 0 #0003;text-align:left;animation:wag 1s infinite alternate ease-in-out;transition:transform .5s}
 #payCard b{position:absolute;left:18px;top:12px;font:400 20px Chango,sans-serif}#payCard i{position:absolute;left:18px;top:56px;width:42px;height:32px;border-radius:8px;background:var(--lemon)}#payCard span{position:absolute;left:18px;bottom:12px}#payCard svg{position:absolute;right:14px;bottom:36px;width:96px;fill:none;stroke:#fff;stroke-width:5}
 #payCard.go{animation:none;transform:translateY(-34vh) scale(.6) rotate(-8deg)}
 @keyframes wag{from{transform:rotate(-3deg)}to{transform:rotate(3deg) scale(1.05)}}
@@ -109,6 +112,32 @@ h2{font:400 clamp(20px,4.6vmin,34px)/1.05 Chango,"Baloo 2",sans-serif}
 #tray button{width:96px;height:96px;border-radius:20px;background:#fff;box-shadow:0 0 0 2px var(--line);flex:none}#tray canvas{width:92px;height:92px;display:block;margin:auto}
 #tray p{margin:auto;font-size:20px;text-align:center}
 
+#wallet{position:fixed;z-index:3;top:calc(12px + var(--st));right:calc(80px + var(--sr));height:56px;padding:0 18px 0 10px;border-radius:99px;background:var(--cream);box-shadow:0 5px 0 #0003;display:flex;align-items:center;gap:8px;font-size:24px;font-weight:800}
+#wallet i,.coin{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,#ffe27a 0 48%,#f0b400 50%);display:grid;place-items:center;font:800 21px/1 "Baloo 2",sans-serif;color:#9a6a00}#wallet i::before,.coin::before{content:"$"}
+#wallet.pop{animation:pop .35s}
+.coin{position:fixed;z-index:9;pointer-events:none;transition:transform .7s cubic-bezier(.4,-.4,.7,1)}
+#jobs{position:fixed;inset:0;z-index:2;background:#cdf3ee;overflow-y:auto;touch-action:pan-y;padding:calc(20px + var(--st)) calc(16px + var(--sr)) calc(20px + var(--sb)) calc(16px + var(--sl));display:flex;flex-direction:column;gap:16px;align-items:center}
+#jobs h2{min-height:46px;display:flex;align-items:center}
+#jobList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;width:min(100%,1080px);margin:auto}
+#jobList button{background:var(--cream);border-radius:28px;box-shadow:0 7px 0 #0002;padding:14px 10px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:22px;line-height:1.1}
+#jobList button:active{transform:translateY(4px);box-shadow:none}
+#jobList canvas{width:min(100%,170px);aspect-ratio:1}
+#job{position:fixed;inset:0;pointer-events:none}
+#jobHint{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;top:calc(84px + var(--st));padding:9px 22px;background:var(--cream);border-radius:99px;font-size:21px;text-align:center}
+#order{position:absolute;left:calc(20px + var(--sl));top:calc(146px + var(--st));background:#fff;border-radius:24px;padding:8px;box-shadow:0 6px 0 #0002;transform:rotate(-3deg)}#order canvas{width:clamp(110px,24vmin,200px);height:clamp(110px,24vmin,200px);display:block}
+#picks{position:absolute;left:0;right:0;bottom:0;padding:14px calc(12px + var(--sr)) calc(20px + var(--sb)) calc(12px + var(--sl));display:flex;flex-wrap:wrap;gap:12px;justify-content:center;pointer-events:auto}
+#picks:empty{display:none}#picks div{display:flex;gap:12px;justify-content:center;width:100%}
+#picks button{width:clamp(66px,19vmin,140px);height:clamp(66px,19vmin,140px);border-radius:24px;background:#fff;box-shadow:0 6px 0 #0002}
+#picks canvas{width:94%;height:94%;display:block;margin:auto}
+#picks .paint{width:clamp(54px,12vmin,84px);height:clamp(54px,12vmin,84px);border-radius:50%;border:6px solid #fff}
+#picks [aria-pressed=true]{box-shadow:0 0 0 6px var(--teal)}
+#picks .used{visibility:hidden}#picks .no{animation:no .35s}
+@keyframes no{25%,75%{transform:translateX(-9px)}50%{transform:translateX(9px)}}
+[data-screen=stock] #job{background:#ffe6c9;display:flex;flex-direction:column;justify-content:center;padding:calc(130px + var(--st)) 12px calc(20px + var(--sb));gap:clamp(20px,7vh,70px)}
+[data-screen=stock] #picks{position:static}
+#spots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:min(100%,900px);margin:0 auto;border-bottom:18px solid var(--coral);box-shadow:0 6px 0 #0002}
+#spots canvas{width:100%;aspect-ratio:1;display:block;filter:brightness(0);opacity:.2}
+#spots div{border-radius:22px 22px 0 0}#spots .now{background:#fff;box-shadow:inset 0 0 0 5px var(--lemon)}#spots .now canvas{opacity:.45}#spots .in canvas{filter:none;opacity:1}
 #card{position:fixed;inset:0;z-index:5;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;padding:16px;background:#3b1c5a8c}
 #card .sheet{width:min(100%,500px);max-height:100%;padding:20px;text-align:center}
 #card p{font-size:19px}#cardBody:empty,#cardText:empty,#cardTitle:empty{display:none}
@@ -132,6 +161,7 @@ h2{font:400 clamp(20px,4.6vmin,34px)/1.05 Chango,"Baloo 2",sans-serif}
   #rows{grid-template-columns:repeat(2,minmax(0,1fr))}
   #act{max-width:88vw;bottom:calc(176px + var(--sb))}
   #list{top:calc(80px + var(--st));left:calc(12px + var(--sl))}#note{top:calc(150px + var(--st))}
+  #jobList{grid-template-columns:repeat(2,minmax(0,1fr))}#jobs h2{margin-top:66px}
   #tillHint{top:calc(84px + var(--st))}
   #lookBar{top:calc(80px + var(--st));left:calc(14px + var(--sl));right:14px}
   #roomBar{top:calc(80px + var(--st));left:8px;right:8px;gap:7px}
@@ -140,7 +170,8 @@ h2{font:400 clamp(20px,4.6vmin,34px)/1.05 Chango,"Baloo 2",sans-serif}
   h1{font-size:64px}#home{padding-top:calc(12px + var(--st))}#home .sheet{gap:9px;padding:10px;width:360px;max-height:calc(100% - 20px);right:calc(80px + var(--sr))}#home h1{width:calc(100% - 440px)}
   .btn{min-height:46px;font-size:18px}.btn.big{min-height:54px;font-size:24px}.btn.plain{min-height:42px;font-size:16px}#kids canvas{width:46px;height:46px}
   #tray{height:calc(92px + var(--sb));padding-block:8px}#tray button{width:74px;height:74px}#tray canvas{width:70px;height:70px}#tools{bottom:calc(100px + var(--sb))}
-  #tillBtns{bottom:calc(12px + var(--sb))}#scan{min-height:56px}#payCard{transform-origin:bottom;width:200px;height:120px;margin-left:-100px;bottom:calc(14px + var(--sb))}#payCard i{top:42px}
+  #tillBtns{bottom:calc(12px + var(--sb))}#scan{min-height:56px}#pays{bottom:calc(12px + var(--sb))}#payCard{transform-origin:bottom;width:200px;height:112px}#payCard i{top:42px}
+  #jobList canvas{width:110px}#jobHint{top:calc(16px + var(--st));font-size:17px;max-width:46vw}#order{top:calc(82px + var(--st))}[data-screen=bake] #picks{left:auto;width:50%;bottom:20px}[data-screen=stock] #job{padding-top:calc(76px + var(--st));gap:10px}[data-screen=stock] #spots{width:440px}
   #stick{width:112px;height:112px}#act{min-height:58px}.sws button{width:36px;height:36px}#fins button{width:56px;height:56px}#fins canvas{width:52px;height:52px}
 }
 @media(orientation:landscape) and (max-height:480px){#opts{gap:6px;padding-block:8px;justify-content:center}#opts .sws,#fins{flex-wrap:nowrap;overflow-x:auto}.seg button{min-height:42px;padding:0 10px}}

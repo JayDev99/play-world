@@ -185,8 +185,10 @@ function buildTill() {
   const bt = paintTex(256, 32, c => { c.fillStyle = '#3a3147'; c.fillRect(0, 0, 256, 32); c.fillStyle = '#51465f'; for (let i = 0; i < 8; i++) c.fillRect(i * 32, 0, 4, 32); }); bt.wrapS = T.RepeatWrapping; bt.repeat.x = 3; belt = new T.Mesh(new T.PlaneGeometry(6.2, 1.42), new T.MeshBasicMaterial({map: bt})); belt.rotation.x = -PI / 2; belt.position.set(-3.8, .055, 0); tillG.add(belt);
   screenTex = paintTex(384, 264, () => {}); const s = new T.Mesh(new T.PlaneGeometry(1.36, .92), new T.MeshBasicMaterial({map: screenTex})); s.position.set(1.5, 1.355, -.78); s.rotation.x = -.08; tillG.add(s);
   laser = new T.Mesh(new T.PlaneGeometry(.06, 1), new T.MeshBasicMaterial({color: '#ff2a4a', transparent: true, opacity: 0})); laser.rotation.x = -PI / 2; laser.position.set(0, .13, 0); tillG.add(laser);
-  cashier = critter('bear', '#17a89d'); cashier.position.set(-.55, -1.05, -2); cashier.scale.setScalar(1.6); tillG.add(cashier);
+  setCashier('bear', '#17a89d');
 }
+// The animal behind the till: a helper when you shop, a customer when you work there.
+function setCashier(kind, dress) { toss(cashier); cashier = critter(kind, dress); cashier.position.set(-.55, -1.05, -2); cashier.scale.setScalar(1.6); tillG.add(cashier); }
 const bagShape = () => { [[0, .5, 1.1, .03], [0, -.5, 1.1, .03]].forEach(([x, z, w]) => box('C', w, 1, .03, x, .5, z, .01)); two(s => { box('C', .03, 1, 1, s * .55, .5, 0, .01); tube('T', [[-.22, .98, s * .5], [-.18, 1.35, s * .5], [.18, 1.35, s * .5], [.22, .98, s * .5]], .035); }); box('C', 1.1, .03, 1, 0, .02, 0, 0); flat('T', 'heart', .26, .04, 0, .5, .53); };
 function newBag() { toss(bagG); bagG = new T.Group(); bagG.position.set(2.9, .05, .1); bagG.add(modelMesh(bagShape, 'bag', {c: '#17a89d', t: '#ffd02e'})); bagG.pile = new T.Group(); bagG.add(bagG.pile); tillG.add(bagG); }
 function fillBag(list) { while (bagG.pile.children.length) toss(bagG.pile.children[0]); const p = new Pack(); list.slice(-7).forEach((v, i) => p.good(v, mat4(Math.sin(i * 2.4) * .28, .42 + (i % 3) * .16, Math.cos(i * 2.4) * .24, .62, i), 0)); if (list.length) bagG.pile.add(p.mesh()); }
