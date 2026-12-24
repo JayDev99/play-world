@@ -1,0 +1,363 @@
+// Oodles: walk the store, fill the cart, scan it, pay with the card that never runs out, take it all home.
+// Goods are in goods.js, places and people in store.js.
+const $ = id => document.getElementById(id);
+const rand = n => Math.floor(Math.random() * n), pick = a => a[rand(a.length)];
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+/* ---------- saved on this device only ---------- */
+const KEY = 'oodles-v1';
+const newKid = x => ({name: '', skin: SKINS[4], hair: HAIRS[0], style: 'puffs', top: '#ff6fae', trim: '#ffd02e', pat: 0, cart: 'classic', wear: {}, bag: [], stuff: [], rooms: [{look: 0, items: []}], trips: 0, ...x});
+const save = {who: 0, sound: true, eyes: false, seed: 1 + rand(9999), kids: []};
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const STARTERS = [{}, {style: 'braids', skin: SKINS[5], top: '#8a4fe6', trim: '#ff9fd0', cart: 'unicorn', rooms: [{look: 3, items: []}]}];
+save.kids = [0, 1].map(i => { const k = newKid({...STARTERS[i], ...(save.kids[i] || {})}); k.bag = k.bag.filter(unpack); k.stuff = k.stuff.filter(unpack); k.rooms.forEach(r => { r.items = r.items.filter(a => unpack(a[0])); }); return k; });
+save.who = save.who ? 1 : 0;
+let full = false;
+function store_() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { if (!full) note('This device is out of room to save.', 4); full = true; } }
+const kid = () => save.kids[save.who], kidName = i => save.kids[i].name || `Shopper ${i + 1}`;
+
+/* ---------- sound ---------- */
+let AC = null, master = null, hiss = null;
+function audio() {
+  if (!save.sound) return null;
+  try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.connect(AC.destination); } if (AC.state === 'suspended') AC.resume(); } catch (e) { return null; }
+  return AC;
+}
+function tone(f0, f1, dur, {type = 'sine', vol = .15, at = 0} = {}) {
+  const a = audio(); if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .05);
+}
+function noise(dur, vol, freq, at = 0) {
+  const a = audio(); if (!a) return; if (!hiss) { hiss = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime + at, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = hiss; s.loop = true; f.type = 'bandpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + .05);
+}
+const sfx = {
+  tap() { tone(620, 800, .07, {type: 'triangle', vol: .09}); },
+  add() { tone(360, 900, .13, {type: 'triangle', vol: .13}); tone(1200, 1500, .08, {vol: .06, at: .42}); noise(.08, .08, 900, .5); },
+  off() { tone(700, 320, .13, {type: 'triangle', vol: .1}); },
+  beep(i = 0) { tone(1250 + i * 12, 1250 + i * 12, .1, {type: 'square', vol: .045}); },
+  paid() { noise(.05, .2, 5000); [1319, 1760, 2093].forEach((f, i) => tone(f, f, .3, {type: 'triangle', vol: .12, at: .05 + i * .07})); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, .26, {type: 'triangle', vol: .15, at: i * .11})); },
+  put() { tone(260, 160, .1, {type: 'triangle', vol: .14}); noise(.05, .06, 700); },
+  crank() { for (let i = 0; i < 9; i++) noise(.04, .13, 1600, i * .09); tone(200, 700, .5, {type: 'triangle', vol: .08, at: .8}); },
+  hi() { tone(660, 880, .1, {type: 'triangle', vol: .1}); tone(880, 1100, .13, {type: 'triangle', vol: .1, at: .11}); },
+};
+// Soft shop music with a little bossa nova beat.
+const CH = [[262, 330, 392, 494], [220, 262, 330, 392], [294, 349, 440, 523], [196, 247, 294, 349]]; let beatT = 0, beat = 0;
+function music(dt) {
+  if (!save.sound || !AC || AC.state !== 'running' || game.screen === 'home') return; if ((beatT -= dt) > 0) return; beatT = Math.max(0, beatT + .19); const n = beat++, c = CH[(n >> 4) % 4], s = n % 16;
+  if ([0, 6, 8, 14].includes(s)) tone(c[0] / 2, c[0] / 2, .2, {vol: .045}); if ([0, 3, 6, 10, 12].includes(s)) c.slice(1).forEach(f => tone(f, f, .14, {type: 'triangle', vol: .011})); if (s % 4 === 2) noise(.03, .012, 7000);
+  if ([2, 5, 9, 11].includes(s) && (n >> 5) % 2) { const f = c[(n * 7) % 4] * 2; tone(f, f, .22, {type: 'triangle', vol: .017}); }
+}
+const clips = {}; let talking = null, sayId = 0;
+async function say(id) {
+  const a = audio(); if (!a) return; const mine = ++sayId;
+  try {
+    const b = await (clips[id] = clips[id] || fetch(`voice/${id}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(x => new Promise((ok, no) => a.decodeAudioData(x, ok, no))));
+    if (mine !== sayId || !save.sound) return; hush(); sayId = mine; talking = a.createBufferSource(); talking.buffer = b; talking.connect(master); talking.start();
+  } catch (e) { delete clips[id]; }
+}
+function hush() { sayId++; if (talking) try { talking.stop(); } catch (e) {} talking = null; }
+
+/* ---------- screens ---------- */
+const game = {screen: 'home', run: 0, zone: null, list: null, item: null, target: null, till: null, sel: null, room: 0, off: false};
+const camera = new T.PerspectiveCamera(52, 1, .1, 120), me = {x: 0, z: 12, yaw: PI, speed: 0, path: [], then: null, P: null, cart: null}; let camYaw = PI, camBack = 5.2, time = 0, snapCam = true;
+const waits = [], wait = sec => { const run = game.run; return new Promise(ok => waits.push({t: sec, run, ok})); };
+let noteT = 0; function note(text, sec = 2.2) { $('note').textContent = text; $('note').hidden = !text; noteT = sec; }
+function card(title, text, btns, body) {
+  $('cardTitle').textContent = title; $('cardText').textContent = text; $('cardBody').textContent = ''; if (body) $('cardBody').append(body); $('cardBtns').textContent = '';
+  btns.forEach(([label, go], i) => { const b = el('button', i ? 'btn plain' : 'btn', label); b.onclick = () => { sfx.tap(); $('card').hidden = true; go && go(); }; $('cardBtns').append(b); }); $('card').hidden = false;
+}
+function screen(name) {
+  game.run++; waits.length = 0; game.screen = name; document.body.dataset.screen = name; $('card').hidden = true; note(''); clearBits();
+  for (const [id, on] of [['home', name === 'home'], ['hud', name === 'shop'], ['shelf', name === 'shelf'], ['look', name === 'look'], ['till', name === 'till'], ['house', name === 'house'], ['back', !['home', 'shelf'].includes(name)], ['cartBtn', ['shop', 'shelf', 'look'].includes(name)]]) $(id).hidden = !on;
+  const arrow = name === 'look' || name === 'till'; $('back').setAttribute('aria-label', arrow ? 'Back' : 'Go home'); $('back').className = 'round corner' + (arrow ? ' arrow' : '');
+  if (name !== 'look') { toss(game.model); game.model = null; } snapCam = true; layout();
+}
+function dressMe() { toss(me.P && me.P.g); me.P = buildShopper(kid()); if (game.screen === 'house') { house.add(me.P.g); } else store.add(me.P.g); toss(me.cart); me.cart = buildCart(kid().cart); store.add(me.cart); fillCart(me.cart, game.screen === 'home' && !kid().bag.length ? SHOW.map(basic) : cartList()); }
+const cartList = () => kid().bag.map(unpack);
+function drawCount(pop) { $('count').textContent = kid().bag.length; $('cartBtn').setAttribute('aria-label', `My cart, ${kid().bag.length} things`); if (pop) { $('cartBtn').className = ''; void $('cartBtn').offsetWidth; $('cartBtn').className = 'pop'; } }
+
+/* ---------- the front page ---------- */
+function goHome() {
+  hush(); store_(); game.list = null; screen('home'); Object.assign(me, {x: 0, z: 11.5, yaw: .1, speed: 0, path: [], then: null}); dressMe(); $('menu').hidden = false; $('closet').hidden = true; drawKids(); layout();
+}
+function headShot(k, size = 132) { const c = el('canvas'); c.width = c.height = size; const P = buildShopper(k); P.g.children[P.g.children.length - 1].visible = false; snap(c, P.g, 1.15, 1.32, [.8, .5, 5]); toss(P.g); return c; }
+// An empty cart on the front page gets a pretend pile, just for show.
+const SHOW = ['teddy', 'racecar', 'donut', 'soccer', 'unicorn', 'cupcake', 'robot', 'present', 'duck', 'icecream', 'octopus'];
+function drawKids() {
+  $('kids').textContent = ''; save.kids.forEach((k, i) => { const b = el('button'); b.setAttribute('aria-pressed', i === save.who); b.append(headShot(k), el('span', '', kidName(i))); b.onclick = () => { sfx.hi(); save.who = i; store_(); dressMe(); drawKids(); }; $('kids').append(b); });
+}
+function drawCloset() {
+  const k = kid(), R = $('looks'), y = R.scrollTop; R.textContent = ''; $('kidName').value = k.name;
+  const line = (label, key, list, cls, show) => { const d = el('div'); d.append(el('b', '', label)); for (const v of list) { const b = el('button', cls); if (cls === 'sw') { b.style.background = v; b.setAttribute('aria-label', label + ' ' + colorName(v)); } else b.textContent = show(v); b.setAttribute('aria-pressed', k[key] === v); b.onclick = () => { k[key] = v; sfx.tap(); store_(); dressMe(); drawCloset(); }; d.append(b); } R.append(d); };
+  line('Hair', 'style', STYLES, '', v => ({puffs: 'Puffs', braids: 'Braids', curls: 'Curls', long: 'Long', pony: 'Ponytail', short: 'Short'}[v])); line('Hair color', 'hair', HAIRS, 'sw'); line('Skin', 'skin', SKINS, 'sw'); const C = COLORS.map(c => c[1]); line('Outfit', 'top', C, 'sw'); line('Bows and shoes', 'trim', C, 'sw'); line('Outfit pattern', 'pat', FINISH.map((_, i) => i), '', v => FINISH[v][0]); line('Cart', 'cart', Object.keys(CARTS), '', v => CARTS[v]);
+  const own = [...new Set([...k.stuff, ...k.rooms.flatMap(r => r.items.map(a => a[0])), ...Object.values(k.wear).filter(Boolean)])].filter(s => GOODS[s.split('|')[0]].wear), d = el('div'); d.append(el('b', '', own.length ? 'Things you bought to wear' : 'Buy hats, glasses or wings in the store and wear them here.'));
+  for (const s of own) { const v = unpack(s), slot = GOODS[v.id].wear[0], b = el('button', 'it'); b.append(picture(v, 124)); b.setAttribute('aria-label', nameOf(v)); b.setAttribute('aria-pressed', k.wear[slot] === s); b.onclick = () => { k.wear[slot] = k.wear[slot] === s ? null : s; sfx.put(); store_(); dressMe(); drawCloset(); }; d.append(b); } R.append(d); R.scrollTop = y;
+}
+$('goLook').onclick = () => { sfx.tap(); $('menu').hidden = true; $('closet').hidden = false; drawCloset(); $('looks').scrollTop = 0; layout(); };
+$('kidName').oninput = e => { kid().name = e.target.value.trim(); store_(); };
+$('lookDone').onclick = () => { sfx.tap(); $('kidName').blur(); $('menu').hidden = false; $('closet').hidden = true; drawKids(); layout(); };
+$('goShop').onclick = () => { sfx.hi(); enterStore(false); };
+$('goList').onclick = () => { sfx.hi(); enterStore(true); };
+$('goHouse').onclick = () => { sfx.tap(); audio(); openHouse(); };
+
+/* ---------- walking around the store ---------- */
+let hinted = false;
+function enterStore(withList) {
+  audio(); game.list = null; if (withList) game.list = shuffle(Object.keys(DEPTS)).slice(0, 5).map(d => pick(DEPT_GOODS[d]));
+  fillCart(me.cart, cartList()); Object.assign(me, {x: 0, z: 15.5, yaw: PI, speed: 0, path: [], then: null}); camYaw = PI; game.zone = null; screen('shop'); drawCount(); drawList(); say(withList ? 'list' : 'go');
+  if (!hinted) { hinted = true; note(withList ? 'Tap a picture on your list to walk to it.' : 'Tap a shelf to walk to it.', 4.5); }
+}
+const toShop = () => { screen('shop'); drawCount(); drawList(); fillCart(me.cart, cartList()); };
+const has = id => kid().bag.some(s => s.split('|')[0] === id);
+function drawList() {
+  $('list').hidden = !game.list; $('list').textContent = ''; if (!game.list) return;
+  for (const id of game.list) { const b = el('button', has(id) ? 'got' : ''); b.setAttribute('aria-label', GOODS[id].name + (has(id) ? ', in the cart' : '')); b.append(picture(basic(id), 100)); b.onclick = () => { sfx.tap(); if (has(id)) return note('You got it!'); walkTo(ZONES[GOODS[id].dept].stop, () => openShelf(GOODS[id].dept)); }; $('list').append(b); }
+}
+function walkTo(p, then) { me.path = findPath(me, p).slice(1); me.then = then; me.turn = p.turn; if (!me.path.length) { me.then = null; then && then(); } }
+const toTill = () => { const t = TILLS.map(t => [Math.hypot(t.x - me.x, t.z - me.z), t]).sort((a, b) => a[0] - b[0])[0][1]; walkTo({x: t.x - 1.3, z: t.z + .6}, startTill); };
+const toMachine = () => walkTo({x: MACHINE.x, z: MACHINE.z + 1.9}, surprise);
+function near() {
+  if (TILLS.some(t => Math.abs(t.x - me.x) < 2.3 && Math.abs(t.z - me.z) < 3)) return 'till'; if (Math.hypot(MACHINE.x - me.x, MACHINE.z - me.z) < 2.9) return 'machine';
+  for (const d in ZONES) if (Math.abs(ZONES[d].x - me.x) < 5 && me.z - ZONES[d].z < 4.6 && me.z - ZONES[d].z > -4.3) return d; return null;
+}
+const ACTS = {till: ['Pay', '#ff6b57', () => startTill()], machine: ['Surprise!', '#8a4fe6', () => surprise()]};
+function drawAct() { const z = near(); if (z === game.zone) return; game.zone = z; const b = $('act'); b.hidden = !z; if (!z) return; const a = ACTS[z] || [DEPTS[z][0], DEPTS[z][1]]; b.textContent = a[0]; b.style.background = a[1]; b.style.boxShadow = '0 6px 0 #0003'; }
+$('act').onclick = () => { const z = game.zone; if (!z) return; sfx.tap(); ACTS[z] ? ACTS[z][2]() : openShelf(z); };
+$('eyes').onclick = () => { save.eyes = !save.eyes; $('eyes').setAttribute('aria-pressed', save.eyes); sfx.tap(); store_(); snapCam = true; };
+
+const stick = {id: null, x: 0, y: 0}, keys = new Set();
+function stickAt(e) { const r = $('stick').getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } stick.x = x; stick.y = y; $('stick').firstElementChild.style.transform = `translate(${x * R * .62}px,${y * R * .62}px)`; }
+$('stick').onpointerdown = e => { stick.id = e.pointerId; $('stick').setPointerCapture(e.pointerId); me.path = []; me.then = null; audio(); stickAt(e); };
+$('stick').onpointermove = e => { if (e.pointerId === stick.id) stickAt(e); };
+$('stick').onpointerup = $('stick').onpointercancel = () => { stick.id = null; stick.x = stick.y = 0; $('stick').firstElementChild.style.transform = ''; };
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.key.toLowerCase()); if (e.key.startsWith('Arrow')) { e.preventDefault(); me.path = []; me.then = null; } if (e.key === 'Escape' && $('card').hidden) { if (game.screen === 'shelf') closeShelf(); else if (game.screen === 'look') closeLook(); } });
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
+
+const cartAt = {x: 0, z: 0};
+function moveMe(dt) {
+  let x = stick.x, y = stick.y, moved = 0; const on = (...k) => k.some(q => keys.has(q)); if (on('arrowup', 'w')) y = -1; if (on('arrowdown', 's')) y = 1; if (on('arrowleft', 'a')) x = -1; if (on('arrowright', 'd')) x = 1;
+  const push = Math.min(1, Math.hypot(x, y)), ox = me.x, oz = me.z;
+  if (push > .12) {
+    me.path = []; me.then = null; me.turn = undefined; const want = camYaw + Math.atan2(-x, -y); me.yaw = turnTo(me.yaw, want, dt * 6); const v = 4.6 * push * Math.max(.15, Math.cos(me.yaw - want)); me.x += Math.sin(me.yaw) * v * dt; me.z += Math.cos(me.yaw) * v * dt; me.speed = v;
+    pushOut(me, .42); cartAt.x = me.x + Math.sin(me.yaw) * 1.05; cartAt.z = me.z + Math.cos(me.yaw) * 1.05; const c = {...cartAt}; if (pushOut(c, .42)) { me.x += c.x - cartAt.x; me.z += c.z - cartAt.z; pushOut(me, .42); }
+    camYaw += Math.sin(me.yaw - camYaw) * Math.min(1, dt * 1.5) * (Math.cos(me.yaw - camYaw) < -.7 ? .3 : 1); moved = 1;
+  } else if (me.path.length) {
+    const p = me.path[0], dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz), v = Math.min(8, 6 + me.path.length); if (d < .25) me.path.shift(); else { me.yaw = turnTo(me.yaw, Math.atan2(dx, dz), dt * 7); const s = Math.min(d, v * dt); me.x += dx / d * s; me.z += dz / d * s; me.speed = v; camYaw = turnTo(camYaw, me.yaw, dt * 2.2); }
+    moved = 1; if (!me.path.length) { const f = me.then; me.then = null; me.speed = 0; if (f) f(); }
+  }
+  else if (me.turn !== undefined) { me.yaw = turnTo(me.yaw, me.turn, dt * 5); if (!down) camYaw = turnTo(camYaw, me.turn, dt * 4); if (Math.abs(Math.sin(camYaw - me.turn)) < .02) me.turn = undefined; }
+  if (!moved) me.speed = Math.max(0, me.speed - dt * 18); else if (push > .12) me.speed = Math.hypot(me.x - ox, me.z - oz) / Math.max(dt, .001);
+}
+function placeMe() {
+  me.P.g.position.set(me.x, 0, me.z); me.P.g.rotation.y = me.yaw; walkShopper(me.P, time, me.speed); if (game.screen === 'home') { me.cart.position.set(me.x + 1.15, 0, me.z - .1); me.cart.rotation.y = -.7; } else { me.cart.position.set(me.x + Math.sin(me.yaw) * 1.05, 0, me.z + Math.cos(me.yaw) * 1.05); me.cart.rotation.y = me.yaw; }
+  const w = me.speed / 5; me.cart.pile.rotation.z = Math.sin(time * 9) * .03 * w; me.cart.pile.rotation.x = Math.sin(time * 7) * .02 * w;
+}
+const want = new T.Vector3(), aim = new T.Vector3(), aimNow = new T.Vector3();
+function shopCamera(dt) {
+  const eyes = save.eyes; me.P.g.visible = !eyes; camera.fov = eyes ? 66 : viewW < viewH ? 62 : 50;
+  if (eyes) { want.set(me.x - Math.sin(camYaw) * .35, 1.75, me.z - Math.cos(camYaw) * .35); aim.set(me.x + Math.sin(camYaw) * 5, 1.0, me.z + Math.cos(camYaw) * 5); }
+  else { const b = camBack; want.set(me.x - Math.sin(camYaw) * b, 3.35, me.z - Math.cos(camYaw) * b); const m = .7; want.x = clamp(want.x, WALL.x0 + m, WALL.x1 - m); want.z = clamp(want.z, WALL.z0 + m, WALL.z1 - m); const d = Math.hypot(want.x - me.x, want.z - me.z); want.y = 3.35 + Math.max(0, b - d) * .35; aim.set(me.x + Math.sin(camYaw) * 2.4, 1.25, me.z + Math.cos(camYaw) * 2.4); }
+  const k = snapCam ? 1 : 1 - Math.exp(-dt * 9); camera.position.lerp(want, k); aimNow.lerp(aim, k); camera.lookAt(aimNow); camera.updateProjectionMatrix(); snapCam = false;
+}
+// Little dots on the floor lead to the next thing on the list.
+const dots = new T.InstancedMesh(new T.CylinderGeometry(.16, .16, .04, 14), new T.MeshBasicMaterial({color: '#ff6b57'}), 40); dots.frustumCulled = false; store.add(dots); let trailT = 0, trail = [];
+function drawTrail(dt) {
+  let goal = null; if (game.list && !me.path.length) { const left = game.list.filter(i => !has(i)); goal = left.length ? left.map(i => ZONES[GOODS[i].dept].stop).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] : {x: TILLS[0].x - 1.3, z: TILLS[0].z + .6}; }
+  if (!goal) { dots.count = 0; return; } if ((trailT -= dt) < 0) { trailT = .5; trail = findPath(me, goal); }
+  let n = 0, left = 1.6 - (time * 1.2 % .8) + .8; const m = new T.Matrix4(); for (let i = 1; i < trail.length && n < 40; i++) { const a = trail[i - 1], b = trail[i], d = Math.hypot(b.x - a.x, b.z - a.z); while (left < d && n < 40) { m.makeTranslation(lerp(a.x, b.x, left / d), .04, lerp(a.z, b.z, left / d)); dots.setMatrixAt(n++, m); left += .8; } left -= d; } dots.count = n; dots.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------- touching the 3D scenes ---------- */
+const ray = new T.Raycaster(), pt = new T.Vector2(), hitBox = new T.Box3(), hitP = new T.Vector3(), ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+function aimRay(e) { const r = cv.getBoundingClientRect(); pt.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(pt, camera); }
+let down = null;
+cv.onpointerdown = e => { if (down) return; audio(); down = {id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, far: 0, yaw: camYaw}; try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (game.screen === 'house') grab(e); };
+cv.onpointermove = e => {
+  if (!down || e.pointerId !== down.id) return; const dx = e.clientX - down.px; down.px = e.clientX; down.py = e.clientY; down.far = Math.max(down.far, Math.hypot(e.clientX - down.x, e.clientY - down.y)); if (down.far < 9) return;
+  if (game.screen === 'shop' && !me.path.length) camYaw += dx * -.0055; if (game.screen === 'look') game.spin += dx * .012; if (game.screen === 'house') dragThing(e, dx);
+};
+cv.onpointerup = cv.onpointercancel = e => { if (!down || e.pointerId !== down.id) return; const tap = down.far < 9 && e.type === 'pointerup'; const d = down; down = null; if (game.screen === 'house') return drop(d, tap, e); if (!tap) return; if (game.screen === 'shop') tapStore(e); if (game.screen === 'till') scanNext(); };
+function tapStore(e) {
+  aimRay(e); let best = 1e9, go = null; const o = ray.ray.origin; const test = (b, f) => { if (ray.ray.intersectBox(b, hitP)) { const d = hitP.distanceTo(o); if (d < best) { best = d; go = f; } } };
+  for (const w of crowd) test(hitBox.set(new T.Vector3(w.x - .5, 0, w.z - .5), new T.Vector3(w.x + .5, 1.8, w.z + .5)), () => { w.hop = 1; sfx.hi(); note(pick(['Hi there!', 'I love shopping!', 'What a great cart!', 'Nice to see you!'])); });
+  for (const b of solid) test(hitBox.set(new T.Vector3(b.x0, 0, b.z0), new T.Vector3(b.x1, b.zone && b.h > 2.2 && b.h < 2.5 ? 3.9 : b.h, b.z1)), b.zone ? () => walkTo(ZONES[b.zone].stop, () => openShelf(b.zone)) : b.till ? toTill : b.machine ? toMachine : null);
+  if (ray.ray.intersectPlane(ground, hitP) && hitP.distanceTo(o) < best && hitP.x > WALL.x0 && hitP.x < WALL.x1 && hitP.z > WALL.z0 && hitP.z < WALL.z1) { const p = {x: hitP.x, z: hitP.z}; go = () => walkTo(p); }
+  if (go) { sfx.tap(); go(); }
+}
+
+/* ---------- the shelf that never ends ---------- */
+let stocked = 0, first = []; const more = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) addRows(); }, {rootMargin: '900px'});
+function openShelf(d, keep) {
+  game.dept = d; screen('shelf'); drawCount(); const [name, col, soft] = DEPTS[d]; $('shelfName').textContent = name; $('shelf').style.setProperty('--col', col); $('shelf').style.setProperty('--soft', soft); if (keep) { $('rows').scrollTop = game.scroll; return; }
+  jobs.clear(); $('rows').textContent = ''; $('rows').scrollTop = 0; stocked = 0; first = (game.list || []).filter(i => GOODS[i].dept === d && !has(i)); for (const id of first) shelfCard(basic(id), true); addRows(); say('d-' + d);
+}
+function addRows() { const old = $('more'); if (old) { more.unobserve(old); old.remove(); } for (let i = 0; i < 24; i++) { const v = stock(game.dept, stocked++, save.seed); if (stocked > DEPT_GOODS[game.dept].length || !first.includes(v.id)) shelfCard(v); } const m = el('div'); m.id = 'more'; m.style.cssText = 'grid-column:1/-1;height:20px'; $('rows').append(m); more.observe(m); }
+function shelfCard(v, wanted) {
+  const w = el('div', 'it' + (wanted ? ' want' : '')), o = el('button', 'open'), p = el('button', 'plus'), n = nameOf(v); o.setAttribute('aria-label', `${n}, $${priceOf(v)}`); p.setAttribute('aria-label', `Put ${n} in the cart`); const pic = picture(v); o.append(pic, el('b', 'price', '$' + priceOf(v)));
+  o.onclick = () => { sfx.tap(); game.scroll = $('rows').scrollTop; openLook(v); }; p.onclick = () => addToCart(v, pic); w.append(o, p); $('rows').append(w);
+}
+function closeShelf() { hush(); save.seed = save.seed % 9999 + 1; toShop(); }
+$('shelfBack').onclick = () => { sfx.tap(); closeShelf(); };
+function addToCart(v, pic) {
+  const was = game.list && game.list.includes(v.id) && !has(v.id); kid().bag.push(packUp(v)); store_(); sfx.add(); drawCount(true);
+  if (pic && pic.drawn && !calm.matches) { const a = pic.getBoundingClientRect(), b = $('cartBtn').getBoundingClientRect(), f = el('canvas', 'fly'); f.width = pic.width; f.height = pic.height; f.getContext('2d').drawImage(pic, 0, 0); f.style.left = a.left + a.width / 2 - 55 + 'px'; f.style.top = a.top + a.height / 2 - 55 + 'px'; document.body.append(f); f.getBoundingClientRect(); f.style.transform = `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(.25) rotate(40deg)`; f.style.opacity = .4; setTimeout(() => f.remove(), 560); }
+  if (was) { const left = game.list.filter(i => !has(i)).length; sfx.win(); say(left ? 'found' : 'listdone'); note(left ? `You found it! ${left} more to find.` : 'You found everything! Time to pay.', 3); }
+  else if (kid().bag.length % 10 === 0) { note(`${kid().bag.length} things in your cart!`); say('wow'); }
+}
+
+/* ---------- a closer look ---------- */
+function openLook(v) { game.item = {...v}; game.spin = .35; screen('look'); drawCount(); drawModel(); drawOpts(true); }
+function drawModel() { toss(game.model); const v = game.item, sh = goodShape(v.id).size, m = game.model = goodMesh(v); game.fit = Math.min(1.75 / sh.y, 1.9 / Math.hypot(sh.x, sh.z)); showroom.add(m); $('itName').textContent = nameOf(v); $('itPrice').textContent = '$' + priceOf(v); showroom.background.set(DEPTS[GOODS[v.id].dept][2]); game.bounce = 1; }
+function drawOpts(all) {
+  const v = game.item, sw = (box, k, label) => { box.textContent = ''; for (const [n, hex] of COLORS) { const b = el('button'); b.style.background = hex; b.setAttribute('aria-label', `${label} ${n}`); b.setAttribute('aria-pressed', v[k] === hex); b.onclick = () => change({[k]: hex}, box); box.append(b); } };
+  const y = $('mainColors').scrollLeft, z = $('trimColors').scrollLeft, w = $('fins').scrollLeft; sw($('mainColors'), 'c', 'Main color'); sw($('trimColors'), 't', 'Second color'); $('fins').textContent = '';
+  FINISH.forEach(([n], i) => { const b = el('button'); b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', v.p === i); b.append(picture({...v, p: i}, 132)); b.onclick = () => change({p: i}); $('fins').append(b); });
+  $('sizes').textContent = ''; for (const s in SIZES) { const b = el('button', '', SIZES[s][0]); b.setAttribute('aria-pressed', v.s === s); b.onclick = () => change({s}); $('sizes').append(b); }
+  if (!all) { $('mainColors').scrollLeft = y; $('trimColors').scrollLeft = z; $('fins').scrollLeft = w; } else for (const id of ['mainColors', 'trimColors', 'fins']) $(id).scrollLeft = 0;
+}
+function change(c) { Object.assign(game.item, c); sfx.put(); drawModel(); drawOpts(); }
+function closeLook() { openShelf(game.dept, true); }
+$('itAdd').onclick = () => { addToCart({...game.item}); closeLook(); };
+
+/* ---------- what's in the cart ---------- */
+const total = l => l.reduce((s, v) => s + priceOf(v), 0), money = n => '$' + n.toLocaleString('en-US');
+$('cartBtn').onclick = () => { sfx.tap(); if (game.screen === 'look') closeLook(); showCart(); };
+function showCart() {
+  const l = cartList(); if (!l.length) return card('Your cart is empty', 'Tap a shelf and pick anything you like.', [['OK']]);
+  const g = el('div', 'bag'); l.map((v, i) => [v, i]).reverse().forEach(([v, i]) => { const b = el('button'); b.append(picture(v, 120)); b.setAttribute('aria-label', `Put back ${nameOf(v)}`); b.onclick = () => { kid().bag.splice(i, 1); store_(); sfx.off(); drawCount(); drawList(); fillCart(me.cart, cartList()); const s = $('cardBody').scrollTop; showCart(); $('cardBody').scrollTop = s; }; g.append(b); });
+  card(`${l.length} ${l.length === 1 ? 'thing' : 'things'}, ${money(total(l))}`, 'Tap something to put it back.', [['Go pay', () => { if (game.screen !== 'shop') toShop(); toTill(); }], ['Keep shopping']], g);
+}
+
+/* ---------- the surprise machine: a free random thing ---------- */
+async function surprise() {
+  if (game.busy) return; game.busy = true; const run = game.run; me.path = []; sfx.crank(); say('surprise'); await wait(1.4); game.busy = false; if (run !== game.run) return;
+  const v = stock(pick(Object.keys(DEPTS)), 100 + rand(90000), rand(9999)); if (!v.p) v.p = 1 + rand(8); kid().bag.push(packUp(v)); store_(); sfx.win(); drawCount(true); drawList(); fillCart(me.cart, cartList());
+  prize(v, nameOf(v) + '!', 'It popped into your cart.', [['Again!', surprise], ['Keep shopping']]);
+}
+function prize(v, title, text, btns) { const d = el('div', 'prize'); d.append(picture(v, 400)); card(title, text, btns, d); }
+
+/* ---------- the till ---------- */
+const TILL_X = i => -1.35 - i * 1.08;
+function startTill() {
+  if (!kid().bag.length) { note('Your cart is empty. Pick something first!'); return; }
+  screen('till'); newBag(); game.till = {left: cartList(), done: [], shown: [], sum: 0, auto: 0, paid: false, busy: 0, slide: 1}; $('tillBtns').hidden = false; $('payCard').hidden = true; $('payCard').className = ''; $('scanAll').hidden = game.till.left.length < 5; $('tillHint').textContent = 'Scan your things!'; drawScreen('Welcome!', `${game.till.left.length} things`, '$0'); fillBelt(true); say('scan');
+}
+function fillBelt() { const t = game.till; while (t.shown.length < Math.min(8, t.left.length)) { const v = t.left[t.shown.length], m = goodMesh(v, t.shown.length > 3 ? 0 : 1), sh = goodShape(v.id).size; m.scale.setScalar(Math.min(.95 / sh.x, 1.15 / sh.y, 1.1 / sh.z) * (v.s === 's' ? .7 : 1)); m.position.set(TILL_X(t.shown.length + 1.5), .08, 0); tillG.add(m); t.shown.push(m); } }
+function scanNext() {
+  const t = game.till; if (!t || t.paid || !t.left.length || t.busy > (t.auto ? .02 : .12)) return; const v = t.left.shift(), m = t.shown.shift(), quick = t.auto > 6; t.busy = t.auto ? Math.max(.09, .34 - t.auto * .02) : .3; if (t.auto) t.auto++;
+  t.sum += priceOf(v); t.done.push(v); t.fly = t.fly || []; t.fly.push({m, t: 0, dur: quick ? .3 : .65, from: m.position.x, v}); sfx.beep(t.done.length % 12); t.flash = 1; drawScreen(nameOf(v), '$' + priceOf(v), money(t.sum)); fillBelt();
+  if (!t.left.length) { t.auto = 0; $('tillBtns').hidden = true; readyToPay(); }
+}
+async function readyToPay() { const run = game.run; await wait(.9); if (run !== game.run) return; $('tillHint').textContent = 'Tap your magic card!'; $('payCard').hidden = false; say('pay'); }
+$('scan').onclick = scanNext; $('scanAll').onclick = () => { sfx.tap(); $('tillBtns').hidden = true; game.till.auto = 1; };
+$('payCard').onclick = async () => {
+  const t = game.till, k = kid(), run = game.run; if (t.paid) return; t.paid = true; $('payCard').className = 'go'; await wait(.5); if (run !== game.run) return;
+  // Everything is hers from this moment, even if the game is closed now.
+  const goal = game.list && game.list.every(has); k.stuff.unshift(...t.done.map(packUp).reverse()); k.bag = []; k.trips++; let gift = null; if (goal) { gift = {...basic(pick(Object.keys(GOODS))), p: 9}; k.stuff.unshift(packUp(gift)); game.list = null; } store_();
+  sfx.paid(); drawScreen('Thank you!', money(t.sum), 'Paid!'); $('tillHint').textContent = ''; for (let i = 0; i < 3; i++) burst(new T.Vector3(-1.5 + i * 1.7, 2.2, .6), till, 22); say('paid'); await wait(1.7); if (run !== game.run) return; $('payCard').hidden = true;
+  const s = el('div', 'slip'), rows = new Map(); for (const v of t.done) { const n = nameOf(v), r = rows.get(n) || [0, 0]; r[0]++; r[1] += priceOf(v); rows.set(n, r); }
+  for (const [n, [c, p]] of [...rows].slice(0, 60)) { const d = el('div'); d.append(el('span', '', c > 1 ? `${c} × ${n}` : n), el('span', '', money(p))); s.append(d); } if (rows.size > 60) s.append(el('div', '', `and ${rows.size - 60} more`));
+  for (const [a, b, c] of [['Total', money(t.sum), 'sum'], ['Money left', 'Never runs out!', '']]) { const d = el('div', c); d.append(el('span', '', a), el('span', '', b)); s.append(d); }
+  const end = () => card('All yours!', '', [['Take it home', openHouse], ['Shop more', () => { Object.assign(me, {x: 6.5, z: 16.5, yaw: PI}); camYaw = PI; toShop(); }]], s);
+  if (gift) { sfx.win(); say('gold'); prize(gift, `${nameOf(gift)}!`, 'You found everything on your list, so this golden prize is for you.', [['Wow!', end]]); } else end();
+};
+function moveTill(dt) {
+  const t = game.till; t.busy = Math.max(0, t.busy - dt); if (t.auto) scanNext(); t.shown.forEach((m, i) => { const x = TILL_X(i), d = x - m.position.x; m.position.x += d * Math.min(1, dt * 9); if (i === 0 && Math.abs(d) > .02) belt.material.map.offset.x -= dt * .5; m.rotation.y = .35 + Math.sin(time * 1.5 + i) * .08; });
+  t.flash = Math.max(0, (t.flash || 0) - dt * 3); laser.material.opacity = t.flash; laser.position.x = Math.sin(time * 30) * .3;
+  for (const f of t.fly || []) { f.t += dt / f.dur; const a = Math.min(1, f.t); if (a < .45) { const k = a / .45; f.m.position.set(lerp(f.from, 0, k), .1 + Math.sin(k * PI) * .15, 0); } else { const k = (a - .45) / .55; f.m.position.set(lerp(0, 2.9, k), lerp(.1, .5, k) + Math.sin(k * PI) * 1.5, .1 * k); f.m.rotation.y += dt * 6; } if (f.t >= 1) { toss(f.m); f.over = true; } }
+  if (t.fly && t.fly.some(f => f.over)) { t.fly = t.fly.filter(f => !f.over); fillBag(t.done.slice(0, t.done.length - t.fly.length)); sfx.put(); }
+  cashier.position.y = -1.05 + Math.abs(Math.sin(time * 2.4)) * .05 + (t.paid ? Math.abs(Math.sin(time * 9)) * .3 : 0); cashier.rotation.z = Math.sin(time * 1.6) * .03;
+  const asp = viewW / viewH, d = Math.max(5.4 / (2 * Math.tan(19 * PI / 180) * asp), 6.4); camera.fov = 38; camera.position.set(.75, 1.9 + d * .16, d); camera.lookAt(.75, asp < 1 ? .35 : .75, 0); camera.updateProjectionMatrix();
+}
+function leaveTill() { const t = game.till; game.till = null; if (!t) return; t.shown.forEach(toss); (t.fly || []).forEach(f => toss(f.m)); }
+
+/* ---------- at home: put your things anywhere ---------- */
+const things = new T.Group(), halo = new T.Mesh(new T.RingGeometry(.9, 1, 40).rotateX(-PI / 2), new T.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .9, depthWrite: false})); house.add(things, halo);
+const walk = {x: 1, z: 1.8, tx: 1, tz: 1.8, yaw: 0}; let houseYaw = 0; const MAX = 70;
+const room = () => kid().rooms[game.room];
+function openHouse() { hush(); leaveTill(); game.list = null; screen('house'); game.room = Math.min(game.room, kid().rooms.length - 1); houseYaw = 0; Object.assign(walk, {x: 1.2, z: 2, tx: 1.2, tz: 2, yaw: 0}); dressMe(); drawRoom(); drawTray(); say('house'); if (!kid().stuff.length && !room().items.length) note('Buy things in the store, then put them here!', 4); else if (kid().stuff.length) note('Tap something below to put it in your room.', 4); }
+function thingMesh(a) { const v = unpack(a[0]), m = goodMesh(v); m.a = a; m.unit = GOODS[v.id].size * 1.25 * SIZES[v.s][1]; m.v = v; setThing(m); things.add(m); return m; }
+function setThing(m) { const [, x, y, z, r, s] = m.a; m.position.set(x, y, z); m.rotation.y = r; m.scale.setScalar(m.unit * s); m.updateMatrixWorld(); }
+function drawRoom() { while (things.children.length) toss(things.children[0]); select(null); buildRoom(room().look); room().items.forEach(thingMesh); const n = kid().rooms.length; $('roomName').textContent = `${ROOMS[room().look % ROOMS.length][0]}`; $('roomPrev').style.visibility = game.room ? '' : 'hidden'; $('roomNext').setAttribute('aria-label', game.room < n - 1 ? 'Next room' : 'Add a new room'); }
+let trayN = 0;
+function drawTray() { const R = $('tray'); R.textContent = ''; R.scrollLeft = 0; trayN = 0; if (!kid().stuff.length) return void R.append(el('p', '', room().items.length ? 'Everything is in your rooms.' : 'New things show up here.')); addTray(); }
+function addTray() { const s = kid().stuff; for (let n = 0; n < 40 && trayN < s.length; n++) { const str = s[trayN++], v = unpack(str), b = el('button'); b.setAttribute('aria-label', `Put out ${nameOf(v)}`); b.append(picture(v, 140)); b.onclick = () => putOut(str, b); $('tray').append(b); } }
+$('tray').onscroll = () => { const R = $('tray'); if (R.scrollLeft + R.clientWidth > R.scrollWidth - 400) addTray(); };
+function putOut(str, b) {
+  if (room().items.length >= MAX) return note('This room is full! Use the arrow for a new room.', 3); const s = kid().stuff; s.splice(s.indexOf(str), 1); b.remove(); trayN--; if (!s.length) drawTray();
+  const n = room().items.length, q = .5 + Math.sqrt(n % 24) * .72, a = [str, +(Math.sin(n * 2.4) * q).toFixed(2), 0, +(Math.cos(n * 2.4) * q * .8 + .2).toFixed(2), .3, 1]; room().items.push(a); store_(); const m = thingMesh(a); keepIn(m); setThing(m); m.drop = 1; select(m); sfx.put(); $('note').hidden = true;
+}
+function select(m) { game.sel = m; $('tools').hidden = halo.visible = !m; $('tools').hidden = !m; halo.visible = !!m; if (m) $('tools').querySelector('[data-t=wear]').hidden = !GOODS[m.v.id].wear; }
+function keepIn(m) { const s = goodShape(m.v.id).size, k = m.unit * m.a[5], q = Math.min(1.6, Math.max(s.x, s.z) * k / 2 * .8); m.a[1] = +clamp(m.a[1], -ROOM.x + q, ROOM.x - q).toFixed(2); m.a[3] = +clamp(m.a[3], -ROOM.z + q, ROOM.z - q * .5).toFixed(2); }
+let held = null;
+function grab(e) { aimRay(e); const h = ray.intersectObjects(things.children, false)[0]; held = null; if (h) { held = {m: h.object, dx: 0, dz: 0, first: game.sel !== h.object}; if (ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -h.object.a[2]), hitP)) { held.dx = h.object.a[1] - hitP.x; held.dz = h.object.a[3] - hitP.z; } } }
+function dragThing(e, dx) {
+  if (!held) { houseYaw = clamp(houseYaw - dx * .004, -.7, .7); return; } const m = held.m; if (game.sel !== m) select(m); aimRay(e); const others = things.children.filter(o => o !== m); let y = 0, ok = ray.ray.intersectPlane(ground, hitP); if (!ok && !others.length) return;
+  // Things can stand on top of other things: a cake on a table, a teddy on a bed.
+  const x = ok ? hitP.x + held.dx : m.a[1], z = ok ? hitP.z + held.dz : m.a[3], hit = ray.intersectObjects(others, false).find(h => h.face.normal.clone().transformDirection(h.object.matrixWorld).y > .6 && h.point.y > .12); if (hit) { m.a[1] = hit.point.x; m.a[3] = hit.point.z; y = hit.point.y; } else { m.a[1] = x; m.a[3] = z; } m.a[2] = +y.toFixed(2); keepIn(m); setThing(m);
+}
+function drop(d, tap, e) {
+  if (held) { if (tap) { select(held.first ? held.m : null); sfx.tap(); if (game.sel) game.sel.drop = .35; } else { store_(); sfx.put(); } held = null; return; }
+  if (tap) { if (game.sel) return select(null); aimRay(e); if (ray.ray.intersectPlane(ground, hitP)) { walk.tx = clamp(hitP.x, -ROOM.x + .4, ROOM.x - .4); walk.tz = clamp(hitP.z, -ROOM.z + .5, ROOM.z - .1); } }
+}
+$('tools').onclick = e => {
+  const t = e.target.dataset.t, m = game.sel; if (!t || !m) return; const a = m.a;
+  if (t === 'turn') a[4] = +(a[4] + PI / 4).toFixed(3); if (t === 'big') a[5] = Math.min(3, +(a[5] * 1.25).toFixed(2)); if (t === 'small') a[5] = Math.max(.3, +(a[5] / 1.25).toFixed(2)); sfx[t === 'away' ? 'off' : 'put']();
+  if (t === 'away' || t === 'wear') { room().items.splice(room().items.indexOf(a), 1); kid().stuff.unshift(a[0]); if (t === 'wear') kid().wear[GOODS[m.v.id].wear[0]] = a[0]; select(null); toss(m); drawTray(); if (t === 'wear') { dressMe(); sfx.win(); note('Looking good!'); } } else { keepIn(m); setThing(m); } store_();
+};
+function goRoom(n) { if (n >= kid().rooms.length) { kid().rooms.push({look: kid().rooms.length, items: []}); note('A brand new room!'); sfx.win(); store_(); } else sfx.tap(); game.room = n; drawRoom(); }
+$('roomPrev').onclick = () => goRoom(Math.max(0, game.room - 1)); $('roomNext').onclick = () => goRoom(game.room + 1);
+$('paint').onclick = () => { room().look = (room().look + 1) % ROOMS.length; store_(); sfx.put(); drawRoom(); };
+function moveHouse(dt) {
+  const dx = walk.tx - walk.x, dz = walk.tz - walk.z, d = Math.hypot(dx, dz), go = d > .05; if (go) { const s = Math.min(d, 2.6 * dt); walk.x += dx / d * s; walk.z += dz / d * s; walk.yaw = turnTo(walk.yaw, Math.atan2(dx, dz), dt * 8); } else walk.yaw = turnTo(walk.yaw, houseYaw, dt * 3);
+  const g = me.P.g; g.visible = true; g.position.set(walk.x, 0, walk.z); g.rotation.y = walk.yaw; walkShopper(me.P, time, go ? 3 : 0);
+  for (const m of things.children) if (m.drop > 0) { m.drop = Math.max(0, m.drop - dt * 2.4); m.position.y = m.a[2] + Math.abs(Math.sin(m.drop * PI * 1.5)) * m.drop * 1.1; } if (game.sel) { const s = goodShape(game.sel.v.id).size; halo.scale.setScalar(Math.max(.35, Math.max(s.x, s.z) * game.sel.unit * game.sel.a[5] * .62)); halo.position.set(game.sel.a[1], game.sel.a[2] + .04, game.sel.a[3]); }
+  const asp = viewW / viewH, f = 40, tan = Math.tan(f * PI / 360), dist = clamp(Math.max(5.6 / tan / asp, 3.4 / tan + 3), 9, 21); camera.fov = f; const p = asp < 1 ? .62 : .46, cy = asp < 1 ? .5 : .55; camera.position.set(Math.sin(houseYaw) * Math.cos(p) * dist, cy + Math.sin(p) * dist, Math.cos(houseYaw) * Math.cos(p) * dist); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
+}
+
+/* ---------- confetti ---------- */
+const bits = [], calm = matchMedia('(prefers-reduced-motion: reduce)'), starTex = paintTex(64, 64, c => { c.fillStyle = '#fff'; c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 13 : 30, a = i * PI / 5 - PI / 2; c.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } c.fill(); }), bitMats = ['#ff6b57', '#17a89d', '#8a4fe6', '#ff6fae', '#ffffff'].map(color => new T.SpriteMaterial({map: starTex, color, transparent: true, depthWrite: false}));
+function burst(pos, scene, n) { if (calm.matches) n = 5; for (let i = 0; i < n; i++) { const s = new T.Sprite(pick(bitMats)); s.position.copy(pos); s.scale.setScalar(.15 + Math.random() * .22); scene.add(s); const a = Math.random() * TAU, r = Math.random() * 2; bits.push({s, v: new T.Vector3(Math.cos(a) * r, 2 + Math.random() * 2.4, Math.sin(a) * r * .5), life: 2}); } }
+function clearBits() { bits.forEach(b => b.s.removeFromParent()); bits.length = 0; }
+
+/* ---------- every frame ---------- */
+function layout() {
+  viewW = cv.clientWidth || innerWidth; viewH = cv.clientHeight || innerHeight; const dpr = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.floor(viewW * dpr) || cv.height !== Math.floor(viewH * dpr)) { renderer.setPixelRatio(dpr); renderer.setSize(viewW, viewH, false); } camera.aspect = viewW / viewH;
+  // Keep the shopper or the thing in the part of the screen that nothing covers.
+  let r = null; if (game.screen === 'home') { const p = ($('menu').hidden ? $('closet') : $('menu')).getBoundingClientRect(), side = p.top < viewH * .35 && viewW > viewH || viewW > viewH; r = side ? {x: 0, y: viewH * .12, w: p.left, h: viewH * .88} : {x: 0, y: $('home').querySelector('h1').getBoundingClientRect().bottom, w: viewW, h: Math.max(130, p.top - $('home').querySelector('h1').getBoundingClientRect().bottom)}; }
+  if (game.screen === 'look') { const p = $('opts').getBoundingClientRect(); r = viewW > viewH ? {x: 0, y: 70, w: p.left, h: viewH - 70} : {x: 0, y: 150, w: viewW, h: Math.max(140, p.top - 150)}; }
+  if (game.screen === 'house') { const h = $('tray').getBoundingClientRect().top; r = {x: 0, y: 0, w: viewW, h}; }
+  if (r) { camera.aspect = r.w / r.h; camera.setViewOffset(r.w, r.h, -r.x, -r.y, viewW, viewH); } else camera.clearViewOffset(); camera.free = r;
+}
+addEventListener('resize', () => { layout(); snapCam = true; }); if (window.ResizeObserver) { const ro = new ResizeObserver(layout); for (const id of ['cv', 'menu', 'closet', 'opts']) ro.observe($(id)); }
+function homeCamera() { const a = camera.aspect, f = 2 * Math.tan(17 * PI / 180), d = Math.max(2.7 / f / Math.max(a, .1), 2.5 / f), x = me.x + .55; camera.fov = 34; camera.position.set(x, 1.45, me.z + d + .4); camera.lookAt(x, 1.05, me.z); camera.updateProjectionMatrix(); }
+function lookCamera(dt) { const m = game.model; if (!m) return; if (!down) game.spin += dt * .55; game.bounce = Math.max(0, game.bounce - dt * 2.5); m.rotation.y = game.spin; m.scale.setScalar(game.fit * (1 + Math.sin(game.bounce * PI * 2) * .08 * game.bounce)); const a = camera.aspect, d = Math.max(2.9 / (2 * Math.tan(16 * PI / 180)), 2.5 / (2 * Math.tan(16 * PI / 180) * a)); camera.fov = 32; camera.position.set(0, .8 + d * .28, d); camera.lookAt(0, .72, 0); camera.updateProjectionMatrix(); }
+function step(dt) {
+  time += dt; for (let i = waits.length - 1; i >= 0; i--) { const w = waits[i]; if ((w.t -= dt) <= 0) { waits.splice(i, 1); w.ok(); } } if (noteT > 0 && (noteT -= dt) <= 0) $('note').hidden = true; music(dt);
+  for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.life -= dt; b.v.y -= 5 * dt; b.s.position.addScaledVector(b.v, dt); if (b.life <= 0) { b.s.removeFromParent(); bits.splice(i, 1); } }
+  const s = game.screen;
+  if (s === 'home' || s === 'shop') { if (s === 'shop') { if ($('card').hidden) moveMe(dt); if (game.screen !== 'shop') return; drawAct(); drawTrail(dt); shopCamera(dt); } else { dots.count = 0; me.P.g.visible = true; homeCamera(); } placeMe(); moveCrowd(dt, time, s === 'shop' ? me : {x: 99, z: 99}); giants.forEach((g, i) => { g.rotation.y = Math.sin(time * .5 + i) * .5; }); }
+  else if (s === 'look') lookCamera(dt); else if (s === 'till' && game.till) moveTill(dt); else if (s === 'house') moveHouse(dt);
+}
+function draw() { if (jobs.size) drawJobs(game.screen === 'shelf' ? 14 : 7); const s = {home: store, shop: store, look: showroom, till, house}[game.screen]; if (s) renderer.render(s, camera); }
+
+/* ---------- buttons that are always there ---------- */
+$('back').onclick = () => { sfx.tap(); if (game.screen === 'look') return closeLook(); if (game.screen === 'till') { if (game.till && !game.till.paid) { leaveTill(); hush(); return toShop(); } leaveTill(); } goHome(); };
+$('sound').onclick = () => { save.sound = !save.sound; $('sound').setAttribute('aria-pressed', save.sound); if (!save.sound) hush(); else { audio(); sfx.tap(); } store_(); };
+document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : save.sound && AC.resume(); });
+
+/* ---------- filling the whole screen (same as the other games) ---------- */
+const asApp = navigator.standalone || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches), apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, framed = window.self !== window.top; let installAsk = null;
+function fullButton() { $('full').hidden = !!asApp || !!document.fullscreenElement || !(installAsk || apple && !framed || document.fullscreenEnabled); $('full').textContent = installAsk || apple && !framed ? 'Add to home screen' : 'Full screen'; }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installAsk = e; fullButton(); }); addEventListener('appinstalled', () => { installAsk = null; fullButton(); }); document.addEventListener('fullscreenchange', fullButton);
+$('full').onclick = () => { sfx.tap(); if (installAsk) { installAsk.prompt(); installAsk = null; fullButton(); } else if (apple && !framed) card('Play on the whole screen', 'Tap the Share button (it may be under the three dots), then Add to Home Screen, then Add. Open the game from its new picture.', [['Got it']]); else document.documentElement.requestFullscreen({navigationUI: 'hide'}).catch(() => {}); };
+
+/* ---------- start ---------- */
+buildStore(); buildGrid(); buildCrowd(); buildTill(); $('sound').setAttribute('aria-pressed', save.sound); $('eyes').setAttribute('aria-pressed', save.eyes);
+layout(); goHome(); fullButton(); let welcomed = false; addEventListener('pointerup', () => { if (!welcomed) { welcomed = true; setTimeout(() => { if (game.screen === 'home') say('hello'); }, 200); } });
+if (document.fonts) document.fonts.load('40px Chango').then(() => { redrawText(); layout(); }).catch(() => {});
+let lastT = 0; function frame(t) { const dt = Math.min(.05, (t - lastT) / 1000 || 0); lastT = t; if (!document.hidden && !game.off) { step(dt); draw(); } requestAnimationFrame(frame); } requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active && r.active.postMessage('fill')).catch(() => {});

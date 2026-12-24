@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Oodles</title>
+<meta name="claude:search" content="A 3D pretend shopping game for children. Push a cart around a giant store with 13 departments, pick from shelves that never end, change colors and patterns, scan everything at the checkout, pay with a magic card that never runs out, and decorate rooms at home with what you bought. All pretend money. One or two shoppers.">
+<meta name="theme-color" content="#17a89d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Oodles">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Chango&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+<canvas id="cv" aria-label="The store. Tap a shelf to walk there."></canvas>
+
+<main id="home" hidden>
+  <h1>Oodles</h1>
+  <section class="sheet" id="menu">
+    <div id="kids" role="group" aria-label="Who is shopping?"></div>
+    <button class="btn big" id="goShop">Go shopping</button>
+    <div class="pair"><button class="btn teal" id="goList">Shopping list</button><button class="btn teal" id="goHouse">My house</button></div>
+    <div class="pair"><button class="btn plain" id="goLook">My look</button><button class="btn plain" id="full" hidden>Full screen</button></div>
+  </section>
+  <section class="sheet" id="closet" hidden>
+    <label class="name">Name <input id="kidName" maxlength="14" autocomplete="off" placeholder="Type a name"></label>
+    <div id="looks"></div>
+    <button class="btn" id="lookDone">Done</button>
+  </section>
+</main>
+
+<div id="hud" hidden>
+  <div id="list" role="group" aria-label="Shopping list" hidden></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <button class="round" id="eyes" aria-label="Look through my eyes" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M1.5 12Q12 1.5 22.5 12 12 22.5 1.5 12z"/><circle class="in" cx="12" cy="12" r="4"/></svg><small>My eyes</small></button>
+  <button class="btn" id="act" hidden></button>
+</div>
+
+<section id="shelf" hidden aria-label="Shelf">
+  <header><button class="round" id="shelfBack" aria-label="Back to the store"><svg viewBox="0 0 24 24"><path class="ln" d="M14.5 5 8 12l6.5 7"/></svg></button><h2 id="shelfName"></h2></header>
+  <div id="rows"></div>
+</section>
+
+<section id="look" hidden aria-label="A closer look">
+  <div id="lookBar"><h2 id="itName"></h2><b class="price" id="itPrice"></b></div>
+  <div id="opts">
+    <div class="sws" id="mainColors" role="group" aria-label="Main color"></div>
+    <div class="sws" id="trimColors" role="group" aria-label="Second color"></div>
+    <div id="fins" role="group" aria-label="Pattern"></div>
+    <div class="row"><div class="seg" id="sizes" role="group" aria-label="Size"></div><button class="btn" id="itAdd">Put in cart</button></div>
+  </div>
+</section>
+
+<section id="till" hidden aria-label="Checkout">
+  <p id="tillHint" role="status"></p>
+  <div class="row" id="tillBtns"><button class="btn" id="scan">Scan</button><button class="btn plain" id="scanAll">Scan them all</button></div>
+  <button id="payCard" hidden aria-label="Pay with the magic card"><b>Magic card</b><i></i><span>never runs out</span><svg viewBox="0 0 60 30"><path d="M30 15C22 4 6 3 6 15s16 11 24 0 24-11 24 0-16 11-24 0z"/></svg></button>
+</section>
+
+<section id="house" hidden aria-label="My house">
+  <div id="roomBar"><button class="round" id="roomPrev" aria-label="Room before"><svg viewBox="0 0 24 24"><path class="ln" d="M14.5 5 8 12l6.5 7"/></svg></button><b id="roomName"></b><button class="round" id="roomNext" aria-label="Next room"><svg viewBox="0 0 24 24"><path class="ln" d="M9.5 5 16 12l-6.5 7"/></svg></button><button class="btn plain small" id="paint">Change room</button></div>
+  <div id="tools" hidden><button data-t="turn">Turn</button><button data-t="big">Bigger</button><button data-t="small">Smaller</button><button data-t="wear">Wear it</button><button data-t="away">Put away</button></div>
+  <div id="tray"></div>
+</section>
+
+<button class="round corner" id="back" aria-label="Go home" hidden><svg viewBox="0 0 24 24"><path class="ln" d="M14.5 5 8 12l6.5 7"/></svg><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z"/></svg></button>
+<button class="round corner" id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path class="ln" d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3"/><circle cx="17.5" cy="16" r="3"/><path class="off" d="M3 3l18 18"/></svg></button>
+<button id="cartBtn" hidden aria-label="My cart"><svg viewBox="0 0 32 32"><path class="ln" d="M3 5h4l4 15h14l3-11H9"/><circle cx="13" cy="26" r="2.6"/><circle cx="23" cy="26" r="2.6"/></svg><b id="count">0</b></button>
+
+<div id="card" hidden role="dialog" aria-live="polite"><div class="sheet"><h2 id="cardTitle"></h2><p id="cardText"></p><div id="cardBody"></div><div class="row" id="cardBtns"></div></div></div>
+<p id="note" role="status" hidden></p>
+
+<script src="vendor/three.min.js"></script>
+<script src="goods.js"></script>
+<script src="store.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

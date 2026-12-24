@@ -24,3 +24,11 @@ A third, separate game in `runway-stars/`, with its own icon, install and offlin
 - `doll.js` builds the model (body, face, hair, fabrics); `wardrobe.js` has every piece of clothing and the themes; `stage.js` has the dressing room, runway and poses; `game.js` has the rules, controls and sound.
 - To add clothes, add an entry to a rack in `wardrobe.js`. Its picture on the rack is drawn from the 3D model.
 - Bump `CACHE` in `runway-stars/sw.js` on each release.
+
+## Oodles
+
+A fourth, separate game in `oodles/`, with its own icon, install and offline cache. A giant 3D pretend store with 13 departments: fill the cart from shelves that never end, scan it at the checkout, pay with a magic card that never runs out, and decorate rooms at home. All money is pretend. Two shoppers, each with their own look, cart and house.
+
+- `goods.js` has the building kit and every item for sale; `store.js` has the store, shoppers, carts, checkout and rooms; `game.js` has the rules, controls and sound.
+- To add something to sell, add one `sell(...)` line in `goods.js`. Its shelf picture, colors, patterns and sizes come from that.
+- Bump `CACHE` in `oodles/sw.js` on each release.
