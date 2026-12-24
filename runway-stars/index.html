@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Runway Stars</title>
+<meta name="claude:search" content="A 3D dress-up and fashion show game for children. Each round has a theme; players dress a model from racks of clothes, hair, wings, pets and accessories in any color and pattern, walk the runway, strike poses, and five random cartoon voters give star scores. The most stars wins. One or two players, plus free dress-up and a lookbook.">
+<meta name="theme-color" content="#e5257e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Runway Stars">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Shrikhand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+<canvas id="cv" aria-label="Your model. Drag to turn around."></canvas>
+
+<main id="home">
+  <h1>Runway Stars</h1>
+  <section class="sheet">
+    <div id="rank"><b id="rankName"></b><span class="bar"><i id="rankBar"></i></span><small id="rankNext"></small></div>
+    <button class="btn big" id="play">Fashion show</button>
+    <div class="row two"><button class="btn plain" id="free">Just dress up</button><button class="btn plain" id="book">Lookbook</button></div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Players"><button id="p1">1 player</button><button id="p2">2 players</button></div>
+      <div class="seg" role="group" aria-label="Time to get dressed"><button id="slow">No rush</button><button id="fast">3 minutes</button></div>
+    </div>
+    <div id="floors" role="group" aria-label="Pick a runway"></div>
+    <button class="btn plain small" id="full" hidden>Full screen</button>
+  </section>
+</main>
+
+<section id="dressing" hidden>
+  <div class="tools">
+    <button class="round" id="back" aria-label="Go home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z"/></svg></button>
+    <button class="round" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path class="ln" d="M5 9h9a5 5 0 0 1 0 10H8M9 4.5 4.5 9 9 13.5"/></svg></button>
+    <button class="round" id="dice" aria-label="Surprise me"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><g fill="#fff"><circle cx="8.5" cy="8.5" r="1.7"/><circle cx="15.5" cy="8.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="8.5" cy="15.5" r="1.7"/><circle cx="15.5" cy="15.5" r="1.7"/></g></svg></button>
+    <button class="round" id="snap" aria-label="Save to lookbook"><svg viewBox="0 0 24 24"><path d="M8.5 5 10 3h4l1.5 2H20a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><circle cx="12" cy="12.3" r="4.3" fill="#fff"/><circle cx="12" cy="12.3" r="2.3"/></svg></button>
+  </div>
+  <div id="chip"><b id="chipName"></b><span id="clock"></span></div>
+  <button class="btn" id="done">Ready!</button>
+  <div id="panel">
+    <div id="tabs" role="tablist" aria-label="Racks"></div>
+    <div class="bar2"><b id="rackName"></b><div class="seg" id="modes"><button data-m="style">Styles</button><button data-m="color">Colors</button><button data-m="pattern">Patterns</button></div></div>
+    <div id="rack"></div>
+  </div>
+</section>
+
+<section id="show" hidden>
+  <div id="who"><b id="whoName"></b><span id="whoTotal"></span></div>
+  <div id="poses" role="group" aria-label="Poses"></div>
+  <div id="vote" role="group" aria-label="How many stars?"><b>How many stars?</b><div id="stars"></div></div>
+  <div id="voters"></div>
+</section>
+
+<button class="round" id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path class="ln" d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3"/><circle cx="17.5" cy="16" r="3"/><path class="off" d="M3 3l18 18"/></svg></button>
+<div id="card" hidden role="dialog" aria-live="polite"><div class="sheet"><h2 id="cardTitle"></h2><p id="cardText"></p><div id="cardBody"></div><div class="row" id="cardBtns"></div></div></div>
+<p id="note" role="status" hidden></p>
+<div id="flash"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="doll.js"></script>
+<script src="wardrobe.js"></script>
+<script src="stage.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
