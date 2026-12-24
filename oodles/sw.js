@@ -1,7 +1,7 @@
 // Oodles service worker: keeps the whole game working offline.
 // Other games live on the same site, so only touch caches that start with our own name.
-const PREFIX = 'oodles-', CACHE = PREFIX + 'v1';
-const VOICE = ['hello', 'go', 'list', 'found', 'listdone', 'wow', 'surprise', 'scan', 'pay', 'paid', 'gold', 'house', ...['toys', 'plush', 'sports', 'tech', 'clothes', 'beauty', 'art', 'home', 'food', 'treats', 'pets', 'party', 'winter'].map(d => 'd-' + d)];
+const PREFIX = 'oodles-', CACHE = PREFIX + 'v2';
+const VOICE = ['hello', 'go', 'list', 'found', 'listdone', 'wow', 'surprise', 'scan', 'pay', 'paid', 'gold', 'house', 'jobs', 'earn', 'raise', 'j-till', 'j-stock', 'j-bake', 'j-wash', ...['toys', 'plush', 'sports', 'tech', 'clothes', 'beauty', 'art', 'home', 'food', 'treats', 'pets', 'party', 'winter'].map(d => 'd-' + d)];
 const FILES = ['./', './index.html', './style.css', './goods.js', './store.js', './game.js', './manifest.webmanifest', './vendor/three.min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', ...VOICE.map(v => `./voice/${v}.mp3`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

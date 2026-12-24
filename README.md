@@ -27,7 +27,7 @@ A third, separate game in `runway-stars/`, with its own icon, install and offlin
 
 ## Oodles
 
-A fourth, separate game in `oodles/`, with its own icon, install and offline cache. A giant 3D pretend store with 13 departments: fill the cart from shelves that never end, scan it at the checkout, pay with a magic card that never runs out, and decorate rooms at home. All money is pretend. Two shoppers, each with their own look, cart and house.
+A fourth, separate game in `oodles/`, with its own icon, install and offline cache. A giant 3D pretend store with 13 departments: fill the cart from shelves that never end, scan it at the checkout, pay with a magic card that never runs out, do pretend jobs to earn wallet money, and decorate a mansion of 12 big rooms (more can be added), where furniture lines up straight. All money is pretend. Two shoppers, each with their own look, cart and house.
 
 - `goods.js` has the building kit and every item for sale; `store.js` has the store, shoppers, carts, checkout and rooms; `game.js` has the rules, controls and sound.
 - To add something to sell, add one `sell(...)` line in `goods.js`. Its shelf picture, colors, patterns and sizes come from that.

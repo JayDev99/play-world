@@ -7,11 +7,18 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 /* ---------- saved on this device only ---------- */
 const KEY = 'oodles-v1';
-const newKid = x => ({name: '', skin: SKINS[4], hair: HAIRS[0], style: 'puffs', top: '#ff6fae', trim: '#ffd02e', pat: 0, cart: 'classic', wear: {}, bag: [], stuff: [], rooms: [{look: 0, items: []}], trips: 0, ...x});
+const newKid = x => ({name: '', skin: SKINS[4], hair: HAIRS[0], style: 'puffs', top: '#ff6fae', trim: '#ffd02e', pat: 0, cart: 'classic', wear: {}, bag: [], money: 20, jobs: 0, stuff: [], rooms: [{look: 0, items: []}], trips: 0, ...x});
 const save = {who: 0, sound: true, eyes: false, seed: 1 + rand(9999), kids: []};
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const STARTERS = [{}, {style: 'braids', skin: SKINS[5], top: '#8a4fe6', trim: '#ff9fd0', cart: 'unicorn', rooms: [{look: 3, items: []}]}];
-save.kids = [0, 1].map(i => { const k = newKid({...STARTERS[i], ...(save.kids[i] || {})}); k.bag = k.bag.filter(unpack); k.stuff = k.stuff.filter(unpack); k.rooms.forEach(r => { r.items = r.items.filter(a => unpack(a[0])); }); return k; });
+// Every shopper has a mansion: one of each room to start with. Rooms saved by the first version were small and
+// placed things at a slant, so their things move back to the new wall and turn straight.
+function mansion(k) {
+  for (const r of k.rooms) { r.items = r.items.filter(a => unpack(a[0])); for (const a of r.items) { if (!r.big) a[3] = +(a[3] - 2.6).toFixed(2); a[4] = square(a[4]); } r.big = 1; }
+  if (k.rooms.length < ROOMS.length) { const all = [HALL, ...ROOMS.keys()].filter((l, i, a) => a.indexOf(l) === i); for (const look of all) if (!k.rooms.some(r => r.look === look)) k.rooms.push({look, items: [], big: 1}); if (!k.rooms.some(r => r.items.length)) k.rooms.sort((a, b) => (b.look === HALL) - (a.look === HALL)); }
+}
+function square(r) { const n = Math.round((+r || 0) / (PI / 2)); return (n % 4 + 4) % 4 * PI / 2; } // the nearest quarter turn
+save.kids = [0, 1].map(i => { const k = newKid({...STARTERS[i], ...(save.kids[i] || {})}); k.bag = k.bag.filter(unpack); k.money = Math.max(0, Math.round(+k.money) || 0); k.jobs = +k.jobs || 0; k.stuff = k.stuff.filter(unpack); mansion(k); return k; });
 save.who = save.who ? 1 : 0;
 let full = false;
 function store_() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { if (!full) note('This device is out of room to save.', 4); full = true; } }
@@ -69,11 +76,12 @@ function card(title, text, btns, body) {
   $('cardTitle').textContent = title; $('cardText').textContent = text; $('cardBody').textContent = ''; if (body) $('cardBody').append(body); $('cardBtns').textContent = '';
   btns.forEach(([label, go], i) => { const b = el('button', i ? 'btn plain' : 'btn', label); b.onclick = () => { sfx.tap(); $('card').hidden = true; go && go(); }; $('cardBtns').append(b); }); $('card').hidden = false;
 }
+const mud = [], WORK = ['stock', 'bake', 'wash'];
 function screen(name) {
   game.run++; waits.length = 0; game.screen = name; document.body.dataset.screen = name; $('card').hidden = true; note(''); clearBits();
-  for (const [id, on] of [['home', name === 'home'], ['hud', name === 'shop'], ['shelf', name === 'shelf'], ['look', name === 'look'], ['till', name === 'till'], ['house', name === 'house'], ['back', !['home', 'shelf'].includes(name)], ['cartBtn', ['shop', 'shelf', 'look'].includes(name)]]) $(id).hidden = !on;
-  const arrow = name === 'look' || name === 'till'; $('back').setAttribute('aria-label', arrow ? 'Back' : 'Go home'); $('back').className = 'round corner' + (arrow ? ' arrow' : '');
-  if (name !== 'look') { toss(game.model); game.model = null; } snapCam = true; layout();
+  for (const [id, on] of [['home', name === 'home'], ['hud', name === 'shop'], ['shelf', name === 'shelf'], ['look', name === 'look'], ['till', name === 'till'], ['house', name === 'house'], ['jobs', name === 'jobs'], ['job', WORK.includes(name)], ['wallet', ['till', 'jobs', ...WORK].includes(name)], ['back', !['home', 'shelf'].includes(name)], ['cartBtn', ['shop', 'shelf', 'look'].includes(name)]]) $(id).hidden = !on;
+  const arrow = name === 'look' || name === 'till' || WORK.includes(name); drawWallet(); $('back').setAttribute('aria-label', arrow ? 'Back' : 'Go home'); $('back').className = 'round corner' + (arrow ? ' arrow' : '');
+  if (name !== 'look') { toss(game.model); game.model = null; } mud.forEach(toss); mud.length = 0; snapCam = true; layout();
 }
 function dressMe() { toss(me.P && me.P.g); me.P = buildShopper(kid()); if (game.screen === 'house') { house.add(me.P.g); } else store.add(me.P.g); toss(me.cart); me.cart = buildCart(kid().cart); store.add(me.cart); fillCart(me.cart, game.screen === 'home' && !kid().bag.length ? SHOW.map(basic) : cartList()); }
 const cartList = () => kid().bag.map(unpack);
@@ -101,7 +109,7 @@ $('kidName').oninput = e => { kid().name = e.target.value.trim(); store_(); };
 $('lookDone').onclick = () => { sfx.tap(); $('kidName').blur(); $('menu').hidden = false; $('closet').hidden = true; drawKids(); layout(); };
 $('goShop').onclick = () => { sfx.hi(); enterStore(false); };
 $('goList').onclick = () => { sfx.hi(); enterStore(true); };
-$('goHouse').onclick = () => { sfx.tap(); audio(); openHouse(); };
+$('goHouse').onclick = () => { sfx.tap(); audio(); openHouse(); showMap(true); };
 
 /* ---------- walking around the store ---------- */
 let hinted = false;
@@ -176,10 +184,10 @@ function aimRay(e) { const r = cv.getBoundingClientRect(); pt.set((e.clientX - r
 let down = null;
 cv.onpointerdown = e => { if (down) return; audio(); down = {id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, far: 0, yaw: camYaw}; try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (game.screen === 'house') grab(e); };
 cv.onpointermove = e => {
-  if (!down || e.pointerId !== down.id) return; const dx = e.clientX - down.px; down.px = e.clientX; down.py = e.clientY; down.far = Math.max(down.far, Math.hypot(e.clientX - down.x, e.clientY - down.y)); if (down.far < 9) return;
-  if (game.screen === 'shop' && !me.path.length) camYaw += dx * -.0055; if (game.screen === 'look') game.spin += dx * .012; if (game.screen === 'house') dragThing(e, dx);
+  if (!down || e.pointerId !== down.id) return; const dx = e.clientX - down.px, dy = e.clientY - down.py; down.px = e.clientX; down.py = e.clientY; down.far = Math.max(down.far, Math.hypot(e.clientX - down.x, e.clientY - down.y)); if (down.far < 9) return;
+  if (game.screen === 'shop' && !me.path.length) camYaw += dx * -.0055; if (game.screen === 'wash') scrub(e); if (game.screen === 'look') game.spin += dx * .012; if (game.screen === 'house') dragThing(e, dx, dy);
 };
-cv.onpointerup = cv.onpointercancel = e => { if (!down || e.pointerId !== down.id) return; const tap = down.far < 9 && e.type === 'pointerup'; const d = down; down = null; if (game.screen === 'house') return drop(d, tap, e); if (!tap) return; if (game.screen === 'shop') tapStore(e); if (game.screen === 'till') scanNext(); };
+cv.onpointerup = cv.onpointercancel = e => { if (!down || e.pointerId !== down.id) return; const tap = down.far < 9 && e.type === 'pointerup'; const d = down; down = null; if (game.screen === 'house') return drop(d, tap, e); if (!tap) return; if (game.screen === 'wash') scrub(e); if (game.screen === 'shop') tapStore(e); if (game.screen === 'till') scanNext(); };
 function tapStore(e) {
   aimRay(e); let best = 1e9, go = null; const o = ray.ray.origin; const test = (b, f) => { if (ray.ray.intersectBox(b, hitP)) { const d = hitP.distanceTo(o); if (d < best) { best = d; go = f; } } };
   for (const w of crowd) test(hitBox.set(new T.Vector3(w.x - .5, 0, w.z - .5), new T.Vector3(w.x + .5, 1.8, w.z + .5)), () => { w.hop = 1; sfx.hi(); note(pick(['Hi there!', 'I love shopping!', 'What a great cart!', 'Nice to see you!'])); });
@@ -228,7 +236,7 @@ $('cartBtn').onclick = () => { sfx.tap(); if (game.screen === 'look') closeLook(
 function showCart() {
   const l = cartList(); if (!l.length) return card('Your cart is empty', 'Tap a shelf and pick anything you like.', [['OK']]);
   const g = el('div', 'bag'); l.map((v, i) => [v, i]).reverse().forEach(([v, i]) => { const b = el('button'); b.append(picture(v, 120)); b.setAttribute('aria-label', `Put back ${nameOf(v)}`); b.onclick = () => { kid().bag.splice(i, 1); store_(); sfx.off(); drawCount(); drawList(); fillCart(me.cart, cartList()); const s = $('cardBody').scrollTop; showCart(); $('cardBody').scrollTop = s; }; g.append(b); });
-  card(`${l.length} ${l.length === 1 ? 'thing' : 'things'}, ${money(total(l))}`, 'Tap something to put it back.', [['Go pay', () => { if (game.screen !== 'shop') toShop(); toTill(); }], ['Keep shopping']], g);
+  card(`${l.length} ${l.length === 1 ? 'thing' : 'things'}, ${money(total(l))}`, `You have ${money(kid().money)} in your wallet, and a magic card that never runs out. Tap something to put it back.`, [['Go pay', () => { if (game.screen !== 'shop') toShop(); toTill(); }], ['Keep shopping']], g);
 }
 
 /* ---------- the surprise machine: a free random thing ---------- */
@@ -243,7 +251,7 @@ function prize(v, title, text, btns) { const d = el('div', 'prize'); d.append(pi
 const TILL_X = i => -1.35 - i * 1.08;
 function startTill() {
   if (!kid().bag.length) { note('Your cart is empty. Pick something first!'); return; }
-  screen('till'); newBag(); game.till = {left: cartList(), done: [], shown: [], sum: 0, auto: 0, paid: false, busy: 0, slide: 1}; $('tillBtns').hidden = false; $('payCard').hidden = true; $('payCard').className = ''; $('scanAll').hidden = game.till.left.length < 5; $('tillHint').textContent = 'Scan your things!'; drawScreen('Welcome!', `${game.till.left.length} things`, '$0'); fillBelt(true); say('scan');
+  screen('till'); newBag(); setCashier('bear', '#17a89d'); game.till = {left: cartList(), done: [], shown: [], sum: 0, auto: 0, paid: false, busy: 0, slide: 1}; $('tillBtns').hidden = false; $('pays').hidden = true; $('payCard').className = ''; $('payCard').style.visibility = $('payWallet').style.visibility = ''; $('scanAll').hidden = game.till.left.length < 5; $('tillHint').textContent = 'Scan your things!'; drawScreen('Welcome!', `${game.till.left.length} things`, '$0'); fillBelt(true); say('scan');
 }
 function fillBelt() { const t = game.till; while (t.shown.length < Math.min(8, t.left.length)) { const v = t.left[t.shown.length], m = goodMesh(v, t.shown.length > 3 ? 0 : 1), sh = goodShape(v.id).size; m.scale.setScalar(Math.min(.95 / sh.x, 1.15 / sh.y, 1.1 / sh.z) * (v.s === 's' ? .7 : 1)); m.position.set(TILL_X(t.shown.length + 1.5), .08, 0); tillG.add(m); t.shown.push(m); } }
 function scanNext() {
@@ -251,19 +259,22 @@ function scanNext() {
   t.sum += priceOf(v); t.done.push(v); t.fly = t.fly || []; t.fly.push({m, t: 0, dur: quick ? .3 : .65, from: m.position.x, v}); sfx.beep(t.done.length % 12); t.flash = 1; drawScreen(nameOf(v), '$' + priceOf(v), money(t.sum)); fillBelt();
   if (!t.left.length) { t.auto = 0; $('tillBtns').hidden = true; readyToPay(); }
 }
-async function readyToPay() { const run = game.run; await wait(.9); if (run !== game.run) return; $('tillHint').textContent = 'Tap your magic card!'; $('payCard').hidden = false; say('pay'); }
+async function readyToPay() { const run = game.run; await wait(.9); if (run !== game.run) return; 
+  const t = game.till, w = $('payWallet'); if (t.job) return customerDone(); $('tillHint').textContent = 'How will you pay?'; w.disabled = kid().money < t.sum; w.textContent = w.disabled ? `Wallet: ${money(kid().money)}, not enough yet` : `Use my wallet: ${money(kid().money)}`; $('pays').hidden = false; say('pay');
+}
 $('scan').onclick = scanNext; $('scanAll').onclick = () => { sfx.tap(); $('tillBtns').hidden = true; game.till.auto = 1; };
-$('payCard').onclick = async () => {
-  const t = game.till, k = kid(), run = game.run; if (t.paid) return; t.paid = true; $('payCard').className = 'go'; await wait(.5); if (run !== game.run) return;
+$('payCard').onclick = () => pay(false); $('payWallet').onclick = () => pay(true);
+async function pay(wallet) {
+  const t = game.till, k = kid(), run = game.run; if (t.paid || wallet && k.money < t.sum) return; t.paid = true; if (wallet) { flyCoins($('wallet'), $('payWallet')); $('payCard').style.visibility = 'hidden'; } else { $('payCard').className = 'go'; $('payWallet').style.visibility = 'hidden'; } await wait(.5); if (run !== game.run) return;
   // Everything is hers from this moment, even if the game is closed now.
-  const goal = game.list && game.list.every(has); k.stuff.unshift(...t.done.map(packUp).reverse()); k.bag = []; k.trips++; let gift = null; if (goal) { gift = {...basic(pick(Object.keys(GOODS))), p: 9}; k.stuff.unshift(packUp(gift)); game.list = null; } store_();
-  sfx.paid(); drawScreen('Thank you!', money(t.sum), 'Paid!'); $('tillHint').textContent = ''; for (let i = 0; i < 3; i++) burst(new T.Vector3(-1.5 + i * 1.7, 2.2, .6), till, 22); say('paid'); await wait(1.7); if (run !== game.run) return; $('payCard').hidden = true;
+  const goal = game.list && game.list.every(has); k.stuff.unshift(...t.done.map(packUp).reverse()); k.bag = []; k.trips++; if (wallet) k.money -= t.sum; drawWallet(); let gift = null; if (goal) { gift = {...basic(pick(Object.keys(GOODS))), p: 9}; k.stuff.unshift(packUp(gift)); game.list = null; } store_();
+  sfx.paid(); drawScreen('Thank you!', money(t.sum), 'Paid!'); $('tillHint').textContent = ''; for (let i = 0; i < 3; i++) burst(new T.Vector3(-1.5 + i * 1.7, 2.2, .6), till, 22); say('paid'); await wait(1.7); if (run !== game.run) return; $('pays').hidden = true;
   const s = el('div', 'slip'), rows = new Map(); for (const v of t.done) { const n = nameOf(v), r = rows.get(n) || [0, 0]; r[0]++; r[1] += priceOf(v); rows.set(n, r); }
   for (const [n, [c, p]] of [...rows].slice(0, 60)) { const d = el('div'); d.append(el('span', '', c > 1 ? `${c} × ${n}` : n), el('span', '', money(p))); s.append(d); } if (rows.size > 60) s.append(el('div', '', `and ${rows.size - 60} more`));
-  for (const [a, b, c] of [['Total', money(t.sum), 'sum'], ['Money left', 'Never runs out!', '']]) { const d = el('div', c); d.append(el('span', '', a), el('span', '', b)); s.append(d); }
+  for (const [a, b, c] of [['Total', money(t.sum), 'sum'], wallet ? ['Left in your wallet', money(k.money), ''] : ['Money left', 'Never runs out!', '']]) { const d = el('div', c); d.append(el('span', '', a), el('span', '', b)); s.append(d); }
   const end = () => card('All yours!', '', [['Take it home', openHouse], ['Shop more', () => { Object.assign(me, {x: 6.5, z: 16.5, yaw: PI}); camYaw = PI; toShop(); }]], s);
   if (gift) { sfx.win(); say('gold'); prize(gift, `${nameOf(gift)}!`, 'You found everything on your list, so this golden prize is for you.', [['Wow!', end]]); } else end();
-};
+}
 function moveTill(dt) {
   const t = game.till; t.busy = Math.max(0, t.busy - dt); if (t.auto) scanNext(); t.shown.forEach((m, i) => { const x = TILL_X(i), d = x - m.position.x; m.position.x += d * Math.min(1, dt * 9); if (i === 0 && Math.abs(d) > .02) belt.material.map.offset.x -= dt * .5; m.rotation.y = .35 + Math.sin(time * 1.5 + i) * .08; });
   t.flash = Math.max(0, (t.flash || 0) - dt * 3); laser.material.opacity = t.flash; laser.position.x = Math.sin(time * 30) * .3;
@@ -274,11 +285,74 @@ function moveTill(dt) {
 }
 function leaveTill() { const t = game.till; game.till = null; if (!t) return; t.shown.forEach(toss); (t.fly || []).forEach(f => toss(f.m)); }
 
+/* ---------- pretend jobs: earn money for the wallet ---------- */
+function drawWallet(pop) { $('walletSum').textContent = money(kid().money); if (pop) { $('wallet').className = ''; void $('wallet').offsetWidth; $('wallet').className = 'pop'; } }
+function flyCoins(from, to) {
+  if (calm.matches) return; const mid = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, [x, y] = mid(from), [u, v] = mid(to);
+  for (let i = 0; i < 8; i++) { const c = el('i', 'coin'); c.style.left = x - 18 + (Math.random() - .5) * 120 + 'px'; c.style.top = y - 18 + (Math.random() - .5) * 60 + 'px'; c.style.transitionDelay = i * .05 + 's'; document.body.append(c); c.getBoundingClientRect(); c.style.transform = `translate(${u - x}px,${v - y}px) scale(.6)`; setTimeout(() => c.remove(), 760 + i * 50); }
+}
+const JOBS = {
+  till: ['Cashier', 'bread', 14, () => workTill()], stock: ['Shelf helper', 'blocks', 12, () => workStock()],
+  bake: ['Baker', 'cupcake', 12, () => workBake()], wash: ['Pet washer', 'puppy', 10, () => workWash()],
+};
+const payFor = id => JOBS[id][2] + 2 * Math.floor(kid().jobs / 5); // every five finished jobs is a raise
+function openJobs(quiet) {
+  leaveTill(); screen('jobs'); $('jobList').textContent = '';
+  for (const id in JOBS) { const b = el('button'); b.append(picture(basic(JOBS[id][1]), 260), el('span', '', JOBS[id][0]), el('b', 'price', `+${money(payFor(id))}`)); b.onclick = () => { sfx.tap(); game.job = id; game.jobSaid = false; JOBS[id][3](); }; $('jobList').append(b); } if (!quiet) say('jobs');
+}
+$('goWork').onclick = () => { sfx.hi(); openJobs(); };
+// Pay for a finished job, then bring the next one. The work never runs out either.
+async function earn(from) {
+  const run = game.run, k = kid(), n = payFor(game.job); k.money += n; k.jobs++; store_(); const raise = k.jobs % 5 === 0; flyCoins(from, $('wallet')); sfx.win(); say(raise ? 'raise' : 'earn'); note(raise ? `You got a raise! +${money(n)}` : `You earned ${money(n)}!`, 2.4);
+  await wait(.8); if (run !== game.run) return; drawWallet(true); sfx.paid(); await wait(1.8); if (run !== game.run) return; JOBS[game.job][3]();
+}
+function sayJob() { if (!game.jobSaid) { game.jobSaid = true; say('j-' + game.job); } }
+function begin(name, hint) { screen(name); $('order').hidden = $('spots').hidden = true; $('order').textContent = $('spots').textContent = $('picks').textContent = ''; $('jobHint').textContent = hint; sayJob(); }
+
+function workTill() {
+  leaveTill(); screen('till'); newBag(); const kind = pick(Object.keys(CRITTERS)), d = pick(Object.keys(DEPTS)); setCashier(kind, pick(['#ff6fae', '#2f6bea', '#8a4fe6', '#ff8a2b', '#17a89d']));
+  game.till = {job: true, left: Array.from({length: 3 + rand(3)}, () => basic(pick(DEPT_GOODS[d]))), done: [], shown: [], sum: 0, auto: 0, paid: false, busy: 0}; $('tillBtns').hidden = false; $('scanAll').hidden = $('pays').hidden = true; $('tillHint').textContent = `Scan for the ${kind}!`; drawScreen('Hello!', `${game.till.left.length} things`, '$0'); fillBelt(); sayJob();
+}
+function customerDone() { const t = game.till; t.paid = true; $('tillHint').textContent = 'Thank you!'; drawScreen('Thank you!', money(t.sum), 'Paid!'); burst(new T.Vector3(-.5, 2, -.6), till, 24); earn($('till')); }
+
+function workStock() {
+  begin('stock', 'Tap the one that fits the glowing spot.'); const ids = shuffle(Object.keys(GOODS)).slice(0, 4), run = game.run; let n = 0; $('spots').hidden = false; const spots = ids.map(id => { const d = el('div'); d.append(picture(basic(id), 240)); $('spots').append(d); return d; }); spots[0].className = 'now';
+  for (const id of shuffle(ids)) { const b = el('button'); b.setAttribute('aria-label', GOODS[id].name); b.append(picture(basic(id), 200)); b.onclick = () => { if (run !== game.run || n > 3 || b.className === 'used') return; if (id !== ids[n]) { b.className = ''; void b.offsetWidth; b.className = 'no'; return sfx.off(); } b.className = 'used'; spots[n].className = 'in'; sfx.add(); if (++n < 4) spots[n].className = 'now'; else { $('jobHint').textContent = 'The shelf is full!'; earn($('spots')); } }; $('picks').append(b); }
+}
+const FROST = ['pink', 'yellow', 'sky blue', 'lime', 'purple', 'orange'].map(n => HEX[n]);
+function showThing(v) { toss(game.model); const sh = goodShape(v.id).size; game.model = goodMesh(v); game.fit = Math.min(1.75 / sh.y, 1.9 / Math.hypot(sh.x, sh.z)); game.bounce = 1; showroom.add(game.model); }
+function workBake() {
+  const id = pick(['cupcake', 'donut', 'cake', 'lollipop']), colors = shuffle(FROST).slice(0, 4), fins = shuffle([1, 2, 3, 7]).slice(0, 3), order = {...basic(id), t: '#ffffff', c: pick(colors), p: pick(fins)}, made = {...order, c: '#fff3dc', p: 0}; let over = false;
+  begin('bake', 'Make one just like the picture!'); const run = game.run; showroom.background.set('#ffe0ef'); game.spin = .3; $('order').hidden = false; $('order').append(picture(order, 360)); showThing(made);
+  const draw = () => { $('picks').textContent = ''; const a = el('div'), b = el('div'); for (const c of colors) { const x = el('button', 'paint'); x.style.background = c; x.setAttribute('aria-label', colorName(c)); x.setAttribute('aria-pressed', made.c === c); x.onclick = () => set({c}); a.append(x); } for (const p of fins) { const x = el('button'); x.setAttribute('aria-label', FINISH[p][0]); x.setAttribute('aria-pressed', made.p === p); x.append(picture({...made, p}, 180)); x.onclick = () => set({p}); b.append(x); } $('picks').append(a, b); };
+  const set = c => { if (over || run !== game.run) return; Object.assign(made, c); sfx.put(); showThing(made); draw(); if (made.c === order.c && made.p === order.p) { over = true; $('jobHint').textContent = 'Perfect!'; burst(new T.Vector3(0, 1.6, .5), showroom, 24); earn($('order')); } }; draw(); layout();
+}
+const mudMat = new T.MeshStandardMaterial({color: '#7a4a2b', roughness: .9});
+function workWash() {
+  const id = pick(['puppy', 'kitten', 'hamster', 'parrot', 'elephant', 'unicorn', 'turtle', 'penguin']); begin('wash', 'Scrub off the mud!'); showroom.background.set('#d5f1ff'); game.spin = .25; showThing(basic(id)); game.bounce = 0; layout(); lookCamera(0); game.model.updateMatrixWorld(true); camera.updateMatrixWorld();
+  const b = new T.Box3().setFromObject(game.model), c = b.getCenter(new T.Vector3()), s = b.getSize(new T.Vector3());
+  for (let i = 0; i < 60 && mud.length < 9; i++) { const to = new T.Vector3(c.x + (Math.random() - .5) * s.x * .85, c.y + (Math.random() - .5) * s.y * .85, c.z); ray.set(camera.position, to.sub(camera.position).normalize()); const h = ray.intersectObject(game.model, false)[0]; if (!h || mud.some(m => m.position.distanceTo(h.point) < .24)) continue; const m = new T.Mesh(new T.SphereGeometry(1, 14, 10), mudMat); m.position.copy(h.point); m.scale.set(.15 + Math.random() * .06, .13 + Math.random() * .05, .07); m.lookAt(camera.position); showroom.add(m); mud.push(m); }
+}
+function scrub(e) {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, size = Math.max(38, Math.min(viewW, viewH) * .07); let hit = false;
+  for (const m of [...mud]) { hitP.copy(m.position).project(camera); if (Math.hypot((hitP.x + 1) / 2 * viewW - x, (1 - hitP.y) / 2 * viewH - y) > size) continue; hit = true; mud.splice(mud.indexOf(m), 1); burst(m.position, showroom, 7); toss(m); noise(.12, .1, 2600); tone(500 + rand(500), 1200, .1, {vol: .07}); }
+  if (hit && !mud.length) { $('jobHint').textContent = 'All clean!'; game.bounce = 1; burst(new T.Vector3(0, 1.7, .4), showroom, 26); earn(cv); }
+}
+
 /* ---------- at home: put your things anywhere ---------- */
 const things = new T.Group(), halo = new T.Mesh(new T.RingGeometry(.9, 1, 40).rotateX(-PI / 2), new T.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .9, depthWrite: false})); house.add(things, halo);
-const walk = {x: 1, z: 1.8, tx: 1, tz: 1.8, yaw: 0}; let houseYaw = 0; const MAX = 70;
+const walk = {x: 1, z: 1.8, tx: 1, tz: 1.8, yaw: 0, then: null}, view = {x: 0, z: 0, all: false, free: false, d: 0}; const MAX = 150;
 const room = () => kid().rooms[game.room];
-function openHouse() { hush(); leaveTill(); game.list = null; screen('house'); game.room = Math.min(game.room, kid().rooms.length - 1); houseYaw = 0; Object.assign(walk, {x: 1.2, z: 2, tx: 1.2, tz: 2, yaw: 0}); dressMe(); drawRoom(); drawTray(); say('house'); if (!kid().stuff.length && !room().items.length) note('Buy things in the store, then put them here!', 4); else if (kid().stuff.length) note('Tap something below to put it in your room.', 4); }
+function enter(x, z) { Object.assign(walk, {x, z, tx: x, tz: z, yaw: 0, then: null}); Object.assign(view, {x, z: z - 1, free: false, d: 0}); }
+function openHouse() { hush(); leaveTill(); game.list = null; screen('house'); game.room = Math.min(game.room, kid().rooms.length - 1); enter(1.2, 1.5); dressMe(); drawRoom(); drawTray(); showMap(false); say('house'); if (!kid().stuff.length && !room().items.length) note('Buy things in the store, then put them here!', 4); else if (kid().stuff.length) note('Tap something below to put it in your room.', 4); }
+// The mansion from the front: every room is a window you can tap.
+function showMap(on, back) {
+  $('map').hidden = !on; game.mapBack = on && back; if (!on) return; $('note').hidden = true; select(null); const R = $('rooms'); R.textContent = '';
+  kid().rooms.forEach((r, i) => { const [name, wall, trim, floor] = ROOMS[r.look % ROOMS.length], b = el('button', i === game.room && back ? 'here' : ''), p = el('i'); p.style.background = `linear-gradient(${wall} 68%, ${trim} 68% 73%, ${floor} 73%)`; for (const a of r.items.slice(-3)) p.append(picture(unpack(a[0]), 90)); b.append(p, el('span', '', name)); b.onclick = () => { sfx.tap(); enter(1.2, 1.5); goRoom(i, true); showMap(false); if (kid().stuff.length && !room().items.length) note('Tap something below to put it in your room.', 4); }; R.append(b); });
+  const b = el('button', 'more', 'Add a room'); b.onclick = () => { enter(1.2, 1.5); goRoom(kid().rooms.length); showMap(false); }; R.append(b); $('map').scrollTop = 0;
+}
+$('mapBtn').onclick = () => { sfx.tap(); showMap(true, true); };
+$('zoom').onclick = () => { sfx.tap(); view.all = !view.all; view.free = false; $('zoom').setAttribute('aria-label', view.all ? 'Go closer' : 'See the whole room'); $('zoom').setAttribute('aria-pressed', view.all); };
 function thingMesh(a) { const v = unpack(a[0]), m = goodMesh(v); m.a = a; m.unit = GOODS[v.id].size * 1.25 * SIZES[v.s][1]; m.v = v; setThing(m); things.add(m); return m; }
 function setThing(m) { const [, x, y, z, r, s] = m.a; m.position.set(x, y, z); m.rotation.y = r; m.scale.setScalar(m.unit * s); m.updateMatrixWorld(); }
 function drawRoom() { while (things.children.length) toss(things.children[0]); select(null); buildRoom(room().look); room().items.forEach(thingMesh); const n = kid().rooms.length; $('roomName').textContent = `${ROOMS[room().look % ROOMS.length][0]}`; $('roomPrev').style.visibility = game.room ? '' : 'hidden'; $('roomNext').setAttribute('aria-label', game.room < n - 1 ? 'Next room' : 'Add a new room'); }
@@ -288,34 +362,55 @@ function addTray() { const s = kid().stuff; for (let n = 0; n < 40 && trayN < s.
 $('tray').onscroll = () => { const R = $('tray'); if (R.scrollLeft + R.clientWidth > R.scrollWidth - 400) addTray(); };
 function putOut(str, b) {
   if (room().items.length >= MAX) return note('This room is full! Use the arrow for a new room.', 3); const s = kid().stuff; s.splice(s.indexOf(str), 1); b.remove(); trayN--; if (!s.length) drawTray();
-  const n = room().items.length, q = .5 + Math.sqrt(n % 24) * .72, a = [str, +(Math.sin(n * 2.4) * q).toFixed(2), 0, +(Math.cos(n * 2.4) * q * .8 + .2).toFixed(2), .3, 1]; room().items.push(a); store_(); const m = thingMesh(a); keepIn(m); setThing(m); m.drop = 1; select(m); sfx.put(); $('note').hidden = true;
+  const a = [str, view.x, 0, view.z, 0, 1]; room().items.push(a); const m = thingMesh(a); findSpot(m); store_(); m.drop = 1; select(m); sfx.put(); $('note').hidden = true;
 }
-function select(m) { game.sel = m; $('tools').hidden = halo.visible = !m; $('tools').hidden = !m; halo.visible = !!m; if (m) $('tools').querySelector('[data-t=wear]').hidden = !GOODS[m.v.id].wear; }
-function keepIn(m) { const s = goodShape(m.v.id).size, k = m.unit * m.a[5], q = Math.min(1.6, Math.max(s.x, s.z) * k / 2 * .8); m.a[1] = +clamp(m.a[1], -ROOM.x + q, ROOM.x - q).toFixed(2); m.a[3] = +clamp(m.a[3], -ROOM.z + q, ROOM.z - q * .5).toFixed(2); }
-let held = null;
-function grab(e) { aimRay(e); const h = ray.intersectObjects(things.children, false)[0]; held = null; if (h) { held = {m: h.object, dx: 0, dz: 0, first: game.sel !== h.object}; if (ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -h.object.a[2]), hitP)) { held.dx = h.object.a[1] - hitP.x; held.dz = h.object.a[3] - hitP.z; } } }
-function dragThing(e, dx) {
-  if (!held) { houseYaw = clamp(houseYaw - dx * .004, -.7, .7); return; } const m = held.m; if (game.sel !== m) select(m); aimRay(e); const others = things.children.filter(o => o !== m); let y = 0, ok = ray.ray.intersectPlane(ground, hitP); if (!ok && !others.length) return;
+// Look outwards from the middle of the view for the first empty bit of floor.
+function findSpot(m) {
+  const a = m.a, [cx, cz] = [view.x, view.z], rest = things.children.filter(o => o !== m && o.a[2] < .1).map(o => [o.a, reach(o)]).concat([[[0, walk.tx, 0, walk.tz], [.35, .35]]]), [hx, hz] = reach(m), far = GOODS[m.v.id].name.includes('rug') ? 0 : 160;
+  for (let n = 0; n <= far; n++) { const q = Math.sqrt(n) * .55; a[1] = cx + Math.sin(n * 2.4) * q * 1.2; a[3] = cz + Math.cos(n * 2.4) * q; settle(m); if (rest.every(([b, [bx, bz]]) => Math.abs(a[1] - b[1]) > hx + bx + .2 || Math.abs(a[3] - b[3]) > hz + bz + .2)) return; }
+  a[1] = cx; a[3] = cz; settle(m);
+}
+function select(m) { game.sel = m; $('tools').hidden = !m; halo.visible = lines.visible = !!m; if (m) $('tools').querySelector('[data-t=wear]').hidden = !GOODS[m.v.id].wear; }
+// Half the width and depth of the floor a thing covers, the way it is turned now.
+function reach(m) { const s = goodShape(m.v.id).size, k = m.unit * m.a[5] / 2, side = Math.round(m.a[4] / (PI / 2)) % 2; return side ? [s.z * k, s.x * k] : [s.x * k, s.z * k]; }
+// Line things up: edges go to the floor lines, and flat against a wall when they reach one.
+function settle(m) {
+  const a = m.a, [hx, hz] = reach(m), snap = (v, h) => Math.round((v - h) * 4) / 4 + h, keep = (v, h, lo, hi) => h * 2 > hi - lo ? (lo + hi) / 2 : clamp(v, lo + h, hi - h);
+  if (a[2] < .1) { a[1] = snap(a[1], hx); a[3] = snap(a[3], hz); } a[1] = +keep(a[1], hx, -ROOM.x - .2, ROOM.x + .2).toFixed(3); a[3] = +keep(a[3], hz, -ROOM.z - .1, ROOM.z).toFixed(3); setThing(m);
+}
+let held = null; const backWall = new T.Plane(new T.Vector3(0, 0, 1), ROOM.z + .1);
+function grab(e) { if (!$('map').hidden) return; aimRay(e); const h = ray.intersectObjects(things.children, false)[0]; held = null; if (h) { held = {m: h.object, dx: 0, dz: 0, first: game.sel !== h.object}; if (ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -h.object.a[2]), hitP)) { held.dx = h.object.a[1] - hitP.x; held.dz = h.object.a[3] - hitP.z; } } }
+function dragThing(e, dx, dy) {
+  // Dragging the floor slides the view around the big room.
+  if (!held) { const k = 2 * view.d * Math.tan(camera.fov * PI / 360) / (camera.free ? camera.free.h : viewH); view.x -= dx * k; view.z -= dy * k * 1.6; view.free = true; return; } held.at = {clientX: e.clientX, clientY: e.clientY}; const m = held.m; if (game.sel !== m) select(m); aimRay(e); const others = things.children.filter(o => o !== m); let y = 0, ok = ray.ray.intersectPlane(ground, hitP); if (!ok && !others.length) return;
   // Things can stand on top of other things: a cake on a table, a teddy on a bed.
-  const x = ok ? hitP.x + held.dx : m.a[1], z = ok ? hitP.z + held.dz : m.a[3], hit = ray.intersectObjects(others, false).find(h => h.face.normal.clone().transformDirection(h.object.matrixWorld).y > .6 && h.point.y > .12); if (hit) { m.a[1] = hit.point.x; m.a[3] = hit.point.z; y = hit.point.y; } else { m.a[1] = x; m.a[3] = z; } m.a[2] = +y.toFixed(2); keepIn(m); setThing(m);
+  const x = ok ? hitP.x + held.dx : m.a[1], z = ok ? hitP.z + held.dz : m.a[3], hit = ray.intersectObjects(others, false).find(h => h.face.normal.clone().transformDirection(h.object.matrixWorld).y > .6 && h.point.y > .12); if (hit) { const o = hit.object.a; m.a[1] = Math.abs(hit.point.x - o[1]) < .2 ? o[1] : hit.point.x; m.a[3] = Math.abs(hit.point.z - o[3]) < .2 ? o[3] : hit.point.z; y = hit.point.y; } else { m.a[1] = x; m.a[3] = z; } m.a[2] = +y.toFixed(2); settle(m);
 }
 function drop(d, tap, e) {
   if (held) { if (tap) { select(held.first ? held.m : null); sfx.tap(); if (game.sel) game.sel.drop = .35; } else { store_(); sfx.put(); } held = null; return; }
-  if (tap) { if (game.sel) return select(null); aimRay(e); if (ray.ray.intersectPlane(ground, hitP)) { walk.tx = clamp(hitP.x, -ROOM.x + .4, ROOM.x - .4); walk.tz = clamp(hitP.z, -ROOM.z + .5, ROOM.z - .1); } }
+  if (tap) { if (game.sel) return select(null); aimRay(e); const go = ray.ray.intersectPlane(ground, hitP); walk.then = null; view.free = false;
+    if (!go || hitP.z < -ROOM.z) { const w = ray.ray.intersectPlane(backWall, hitP); if (w && Math.abs(Math.abs(hitP.x) - DOOR) < 1.2 && hitP.y < 3.9) { const s = Math.sign(hitP.x); sfx.tap(); walk.tx = s * DOOR; walk.tz = -ROOM.z + .5; walk.then = () => { const n = kid().rooms.length; enter(-s * DOOR, -ROOM.z + 1.4); goRoom((game.room + s + n) % n, true); }; return; } }
+    if (go) { walk.tx = clamp(hitP.x, -ROOM.x + .4, ROOM.x - .4); walk.tz = clamp(hitP.z, -ROOM.z + .5, ROOM.z - .1); } }
 }
 $('tools').onclick = e => {
   const t = e.target.dataset.t, m = game.sel; if (!t || !m) return; const a = m.a;
-  if (t === 'turn') a[4] = +(a[4] + PI / 4).toFixed(3); if (t === 'big') a[5] = Math.min(3, +(a[5] * 1.25).toFixed(2)); if (t === 'small') a[5] = Math.max(.3, +(a[5] / 1.25).toFixed(2)); sfx[t === 'away' ? 'off' : 'put']();
-  if (t === 'away' || t === 'wear') { room().items.splice(room().items.indexOf(a), 1); kid().stuff.unshift(a[0]); if (t === 'wear') kid().wear[GOODS[m.v.id].wear[0]] = a[0]; select(null); toss(m); drawTray(); if (t === 'wear') { dressMe(); sfx.win(); note('Looking good!'); } } else { keepIn(m); setThing(m); } store_();
+  if (t === 'turn') a[4] = square(a[4] + PI / 2); if (t === 'big') a[5] = Math.min(3, +(a[5] * 1.25).toFixed(2)); if (t === 'small') a[5] = Math.max(.3, +(a[5] / 1.25).toFixed(2)); sfx[t === 'away' ? 'off' : 'put']();
+  if (t === 'away' || t === 'wear') { room().items.splice(room().items.indexOf(a), 1); kid().stuff.unshift(a[0]); if (t === 'wear') kid().wear[GOODS[m.v.id].wear[0]] = a[0]; select(null); toss(m); drawTray(); if (t === 'wear') { dressMe(); sfx.win(); note('Looking good!'); } } else settle(m); store_();
 };
-function goRoom(n) { if (n >= kid().rooms.length) { kid().rooms.push({look: kid().rooms.length, items: []}); note('A brand new room!'); sfx.win(); store_(); } else sfx.tap(); game.room = n; drawRoom(); }
+function goRoom(n, quiet) { if (n >= kid().rooms.length) { kid().rooms.push({look: kid().rooms.length % ROOMS.length, items: [], big: 1}); note('A brand new room!'); sfx.win(); store_(); } else if (!quiet) sfx.tap(); view.free = false; game.room = n; drawRoom(); }
 $('roomPrev').onclick = () => goRoom(Math.max(0, game.room - 1)); $('roomNext').onclick = () => goRoom(game.room + 1);
 $('paint').onclick = () => { room().look = (room().look + 1) % ROOMS.length; store_(); sfx.put(); drawRoom(); };
 function moveHouse(dt) {
-  const dx = walk.tx - walk.x, dz = walk.tz - walk.z, d = Math.hypot(dx, dz), go = d > .05; if (go) { const s = Math.min(d, 2.6 * dt); walk.x += dx / d * s; walk.z += dz / d * s; walk.yaw = turnTo(walk.yaw, Math.atan2(dx, dz), dt * 8); } else walk.yaw = turnTo(walk.yaw, houseYaw, dt * 3);
+  const dx = walk.tx - walk.x, dz = walk.tz - walk.z, d = Math.hypot(dx, dz), go = d > .05; if (go) { const s = Math.min(d, 4.2 * dt); walk.x += dx / d * s; walk.z += dz / d * s; walk.yaw = turnTo(walk.yaw, Math.atan2(dx, dz), dt * 8); } else walk.yaw = turnTo(walk.yaw, 0, dt * 3); if (!go && walk.then) { const f = walk.then; walk.then = null; f(); }
   const g = me.P.g; g.visible = true; g.position.set(walk.x, 0, walk.z); g.rotation.y = walk.yaw; walkShopper(me.P, time, go ? 3 : 0);
   for (const m of things.children) if (m.drop > 0) { m.drop = Math.max(0, m.drop - dt * 2.4); m.position.y = m.a[2] + Math.abs(Math.sin(m.drop * PI * 1.5)) * m.drop * 1.1; } if (game.sel) { const s = goodShape(game.sel.v.id).size; halo.scale.setScalar(Math.max(.35, Math.max(s.x, s.z) * game.sel.unit * game.sel.a[5] * .62)); halo.position.set(game.sel.a[1], game.sel.a[2] + .04, game.sel.a[3]); }
-  const asp = viewW / viewH, f = 40, tan = Math.tan(f * PI / 360), dist = clamp(Math.max(5.6 / tan / asp, 3.4 / tan + 3), 9, 21); camera.fov = f; const p = asp < 1 ? .62 : .46, cy = asp < 1 ? .5 : .55; camera.position.set(Math.sin(houseYaw) * Math.cos(p) * dist, cy + Math.sin(p) * dist, Math.cos(houseYaw) * Math.cos(p) * dist); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
+  const asp = camera.aspect, f = 40, tan = Math.tan(f * PI / 360), tall = asp < 1, p = view.all ? .55 : tall ? .6 : .46, dist = view.all ? Math.max(9 / tan / asp + 3, 22) : clamp(Math.max(6 / tan / asp, 3.4 / tan + 3), 12, 17), first = !view.d;
+  // Moving a thing to the edge of the screen slides the view along with it.
+  if (held && held.at && camera.free && !view.all) { const q = camera.free, edge = v => Math.max(0, v - .72) - Math.max(0, .28 - v), px = edge(held.at.clientX / q.w), pz = edge(held.at.clientY / q.h); if (px || pz) { view.x += px * dt * 26; view.z += pz * dt * 26; view.free = true; dragThing(held.at, 0, 0); } }
+  const ease = first ? 1 : Math.min(1, dt * 5); if (!view.free && !game.sel) { view.x = lerp(view.x, walk.x, ease); view.z = lerp(view.z, walk.z - 1, ease); }
+  const side = Math.max(0, ROOM.x + 1 - dist * tan * asp); view.x = clamp(view.x, -side, side); view.z = clamp(view.z, -ROOM.z + 1.5, ROOM.z - 2);
+  view.d = lerp(view.d, dist, ease); view.cx = lerp(first ? 0 : view.cx, view.all ? 0 : view.x, first ? 1 : Math.min(1, dt * 12)); view.cz = lerp(first ? 0 : view.cz, view.all ? -1 : view.z, first ? 1 : Math.min(1, dt * 12)); const cy = view.all ? 1.2 : .8;
+  camera.fov = f; camera.position.set(view.cx, cy + Math.sin(p) * view.d, view.cz + Math.cos(p) * view.d); camera.lookAt(view.cx, cy, view.cz); camera.updateProjectionMatrix();
 }
 
 /* ---------- confetti ---------- */
@@ -329,23 +424,25 @@ function layout() {
   // Keep the shopper or the thing in the part of the screen that nothing covers.
   let r = null; if (game.screen === 'home') { const p = ($('menu').hidden ? $('closet') : $('menu')).getBoundingClientRect(), side = p.top < viewH * .35 && viewW > viewH || viewW > viewH; r = side ? {x: 0, y: viewH * .12, w: p.left, h: viewH * .88} : {x: 0, y: $('home').querySelector('h1').getBoundingClientRect().bottom, w: viewW, h: Math.max(130, p.top - $('home').querySelector('h1').getBoundingClientRect().bottom)}; }
   if (game.screen === 'look') { const p = $('opts').getBoundingClientRect(); r = viewW > viewH ? {x: 0, y: 70, w: p.left, h: viewH - 70} : {x: 0, y: 150, w: viewW, h: Math.max(140, p.top - 150)}; }
+  if (game.screen === 'wash') r = {x: 0, y: 90, w: viewW, h: viewH - 100};
+  if (game.screen === 'bake') { const top = $('picks').getBoundingClientRect().top, wide = viewW > viewH; r = wide && viewH < 480 ? {x: viewW * .14, y: 60, w: viewW * .38, h: viewH - 70} : {x: wide ? 0 : viewW * .12, y: wide ? 120 : 190, w: wide ? viewW : viewW * .88, h: Math.max(130, top - (wide ? 120 : 190))}; }
   if (game.screen === 'house') { const h = $('tray').getBoundingClientRect().top; r = {x: 0, y: 0, w: viewW, h}; }
   if (r) { camera.aspect = r.w / r.h; camera.setViewOffset(r.w, r.h, -r.x, -r.y, viewW, viewH); } else camera.clearViewOffset(); camera.free = r;
 }
-addEventListener('resize', () => { layout(); snapCam = true; }); if (window.ResizeObserver) { const ro = new ResizeObserver(layout); for (const id of ['cv', 'menu', 'closet', 'opts']) ro.observe($(id)); }
+addEventListener('resize', () => { layout(); snapCam = true; }); if (window.ResizeObserver) { const ro = new ResizeObserver(layout); for (const id of ['cv', 'menu', 'closet', 'opts', 'picks']) ro.observe($(id)); }
 function homeCamera() { const a = camera.aspect, f = 2 * Math.tan(17 * PI / 180), d = Math.max(2.7 / f / Math.max(a, .1), 2.5 / f), x = me.x + .55; camera.fov = 34; camera.position.set(x, 1.45, me.z + d + .4); camera.lookAt(x, 1.05, me.z); camera.updateProjectionMatrix(); }
-function lookCamera(dt) { const m = game.model; if (!m) return; if (!down) game.spin += dt * .55; game.bounce = Math.max(0, game.bounce - dt * 2.5); m.rotation.y = game.spin; m.scale.setScalar(game.fit * (1 + Math.sin(game.bounce * PI * 2) * .08 * game.bounce)); const a = camera.aspect, d = Math.max(2.9 / (2 * Math.tan(16 * PI / 180)), 2.5 / (2 * Math.tan(16 * PI / 180) * a)); camera.fov = 32; camera.position.set(0, .8 + d * .28, d); camera.lookAt(0, .72, 0); camera.updateProjectionMatrix(); }
+function lookCamera(dt) { const m = game.model; if (!m) return; if (!down && game.screen !== 'wash') game.spin += dt * .55; game.bounce = Math.max(0, game.bounce - dt * 2.5); m.rotation.y = game.spin; m.scale.setScalar(game.fit * (1 + Math.sin(game.bounce * PI * 2) * .08 * game.bounce)); const a = camera.aspect, d = Math.max(2.9 / (2 * Math.tan(16 * PI / 180)), 2.5 / (2 * Math.tan(16 * PI / 180) * a)); camera.fov = 32; camera.position.set(0, .8 + d * .28, d); camera.lookAt(0, .72, 0); camera.updateProjectionMatrix(); }
 function step(dt) {
   time += dt; for (let i = waits.length - 1; i >= 0; i--) { const w = waits[i]; if ((w.t -= dt) <= 0) { waits.splice(i, 1); w.ok(); } } if (noteT > 0 && (noteT -= dt) <= 0) $('note').hidden = true; music(dt);
   for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.life -= dt; b.v.y -= 5 * dt; b.s.position.addScaledVector(b.v, dt); if (b.life <= 0) { b.s.removeFromParent(); bits.splice(i, 1); } }
   const s = game.screen;
   if (s === 'home' || s === 'shop') { if (s === 'shop') { if ($('card').hidden) moveMe(dt); if (game.screen !== 'shop') return; drawAct(); drawTrail(dt); shopCamera(dt); } else { dots.count = 0; me.P.g.visible = true; homeCamera(); } placeMe(); moveCrowd(dt, time, s === 'shop' ? me : {x: 99, z: 99}); giants.forEach((g, i) => { g.rotation.y = Math.sin(time * .5 + i) * .5; }); }
-  else if (s === 'look') lookCamera(dt); else if (s === 'till' && game.till) moveTill(dt); else if (s === 'house') moveHouse(dt);
+  else if (['look', 'bake', 'wash'].includes(s)) lookCamera(dt); else if (s === 'till' && game.till) moveTill(dt); else if (s === 'house') moveHouse(dt);
 }
-function draw() { if (jobs.size) drawJobs(game.screen === 'shelf' ? 14 : 7); const s = {home: store, shop: store, look: showroom, till, house}[game.screen]; if (s) renderer.render(s, camera); }
+function draw() { if (jobs.size) drawJobs(game.screen === 'shelf' ? 14 : 7); const s = {home: store, shop: store, look: showroom, bake: showroom, wash: showroom, till, house}[game.screen]; if (s) renderer.render(s, camera); }
 
 /* ---------- buttons that are always there ---------- */
-$('back').onclick = () => { sfx.tap(); if (game.screen === 'look') return closeLook(); if (game.screen === 'till') { if (game.till && !game.till.paid) { leaveTill(); hush(); return toShop(); } leaveTill(); } goHome(); };
+$('back').onclick = () => { sfx.tap(); if (game.mapBack) return showMap(false); if (game.screen === 'look') return closeLook(); if (WORK.includes(game.screen) || game.till && game.till.job) { hush(); return openJobs(true); } if (game.screen === 'till') { if (game.till && !game.till.paid) { leaveTill(); hush(); return toShop(); } leaveTill(); } goHome(); };
 $('sound').onclick = () => { save.sound = !save.sound; $('sound').setAttribute('aria-pressed', save.sound); if (!save.sound) hush(); else { audio(); sfx.tap(); } store_(); };
 document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : save.sound && AC.resume(); });
 
