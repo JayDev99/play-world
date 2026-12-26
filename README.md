@@ -35,9 +35,9 @@ A fourth, separate game in `oodles/`, with its own icon, install and offline cac
 
 ## Our Town
 
-The shared world, in `town/`, with its own icon, install and offline cache. Two children walk around one 3D town, see each other live, wave, high five, hug, dance, and look for ten stars together. The other games are its buildings and open inside it. Play on two tablets, or side by side on one.
+The shared world, in `town/`, with its own icon, install and offline cache. Up to ten players walk around one 3D town, see each other live, wave, high five, hug, dance, and look for ten stars together. The other games are its buildings and open inside it. Play on several tablets, or two side by side on one.
 
 - `world.js` builds the town; `people.js` moves the characters (the models and clothes come from `runway-stars/doll.js` and `wardrobe.js`); `link.js` is the live link between tablets; `game.js` has the rules, controls and screens.
 - The live link uses a Firebase Realtime Database. Put its address in `config.js` and paste `database.rules.json` into the database's Rules. With no address, the town works on one tablet only.
-- Tablets meet with a 12-character family code. Only places, moves, outfits and found stars are sent, never names. A player's entry is deleted when their tablet leaves.
+- Tablets meet with a 12-character family code, and each player takes one of the ten seats (`SEATS` in `link.js`, `a` to `j` in the rules). Only places, moves, outfits and found stars are sent, never names. A player's entry is deleted when their tablet leaves.
 - Bump `CACHE` in `town/sw.js` on each release, and also when `doll.js` or `wardrobe.js` change.

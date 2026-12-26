@@ -1,7 +1,7 @@
 {
   "name": "Our Town",
   "short_name": "Our Town",
-  "description": "A 3D town two children share, on two tablets or side by side on one.",
+  "description": "A 3D town up to ten players share, on their own tablets or two side by side on one.",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",

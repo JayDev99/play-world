@@ -7,7 +7,7 @@
         ".read": "$code.matches(/^[A-HJKMNP-Z2-9]{12}$/)",
         "p": {
           "$seat": {
-            ".write": "$code.matches(/^[A-HJKMNP-Z2-9]{12}$/) && ($seat === 'a' || $seat === 'b')",
+            ".write": "$code.matches(/^[A-HJKMNP-Z2-9]{12}$/) && $seat.matches(/^[a-j]$/)",
             ".validate": "newData.hasChildren(['d', 'x', 'z', 'r'])",
             "d": {".validate": "newData.isString() && newData.val().length < 20"},
             "x": {".validate": "newData.isNumber() && newData.val() > -100 && newData.val() < 100"},

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Our Town</title>
-<meta name="description" content="A 3D town two children share, on two tablets or side by side on one.">
+<meta name="description" content="A 3D town up to ten players share, on their own tablets or two side by side on one.">
 <meta name="theme-color" content="#5bbcf5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -28,7 +28,7 @@
   <div class="who">
     <button data-play="0"><canvas width="300" height="300"></canvas><b></b></button>
     <button data-play="1"><canvas width="300" height="300"></canvas><b></b></button>
-    <button data-play="2" class="both"><span aria-hidden="true"><i></i><i></i></span><b>Both of us here</b></button>
+    <button data-play="both" class="both"><span aria-hidden="true"><i></i><i></i></span><b>Both of us here</b></button>
   </div>
   <p id="linkState"></p>
   <button id="grown"><i></i><span>Grown-ups: hold 3 seconds</span></button>
@@ -37,9 +37,9 @@
 <section id="parent" hidden>
   <div class="card">
     <h2>Grown-ups</h2>
-    <div class="names"><label>Player 1 is called<input id="n0" maxlength="14" autocomplete="off"></label><label>Player 2 is called<input id="n1" maxlength="14" autocomplete="off"></label></div>
+    <div class="names"></div>
     <p class="small">Names stay on this tablet. They are never sent anywhere.</p>
-    <h3>Play on two tablets</h3>
+    <h3>Play on more tablets</h3>
     <div id="linkBox"></div>
     <label class="check"><input type="checkbox" id="snd"> Sound</label>
     <button class="btn" id="done">Done</button>

@@ -11,14 +11,14 @@ button:focus-visible, input:focus-visible { outline: 4px solid #2b1f45; outline-
 .btn.plain { background: #efe6ff; color: #4b2796; box-shadow: 0 5px 0 #d3c0f5; }
 
 /* Start screen */
-#home { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; padding: 16px; overflow: auto; background: linear-gradient(#5bbcf5f2 18%, #5bbcf555 50%, #2b1f4533); }
+#home { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 2.4vh; padding: 16px; touch-action: pan-y; overflow: auto; background: linear-gradient(#5bbcf5f2 18%, #5bbcf555 50%, #2b1f4533); }
 body:not([data-screen=home]) #home { display: none; }
 h1 { font: 400 clamp(44px, 11vmin, 104px)/1 Chango, "Baloo 2", sans-serif; color: #ffd02e; -webkit-text-stroke: .12em #3b1c5a; paint-order: stroke fill; text-align: center; }
 .who { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
 .who button { width: clamp(120px, 26vmin, 230px); background: #fff; border-radius: 32px; padding: 10px 10px 12px; box-shadow: 0 8px 0 #2b1f4533; display: flex; flex-direction: column; align-items: center; font-size: clamp(17px, 3.4vmin, 26px); }
 .who button:active { transform: translateY(4px); box-shadow: 0 4px 0 #2b1f4533; }
 .who canvas { width: 100%; aspect-ratio: 1; border-radius: 24px; }
-.who [data-play="0"] canvas { background: #ffd3e6; } .who [data-play="1"] canvas { background: #ddccff; }
+.who.many { gap: 12px; max-width: 1080px; } .who.many button { width: clamp(84px, 17vmin, 150px); border-radius: 24px; padding: 7px 7px 8px; font-size: clamp(14px, 2.5vmin, 19px); line-height: 1.1; } .who.many canvas, .who.many span { border-radius: 18px; } .who.many .both i { border-width: 4px; }
 .both span { width: 100%; aspect-ratio: 1; border-radius: 24px; background: #fff1bd; display: flex; align-items: center; justify-content: center; gap: 0; }
 .both i { width: 34%; height: 58%; border: 6px solid #3b1c5a; background: #ff8fc0; border-radius: 16px 0 0 16px; } .both i + i { background: #b48cf5; border-left: 0; border-radius: 0 16px 16px 0; }
 #linkState { background: #ffffffe0; border-radius: 20px; padding: 4px 18px; } #linkState:empty { display: none; }

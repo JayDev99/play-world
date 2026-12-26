@@ -1,4 +1,4 @@
-// The two girls' characters: what they start out wearing, how they move, and what they do together.
+// The players' characters: what they start out wearing, how they move, and what they do together.
 // The model itself and all the clothes come from Runway Stars (doll.js and wardrobe.js).
 const People = (() => {
   const wear = (slot, id, c, t, p = 'plain') => ({...fresh(slot, id), c, t, p});
@@ -6,6 +6,20 @@ const People = (() => {
     {...newLook('#8d5834'), hair: wear('hair', 'puffs', '#1d1719', '#ff5fa2'), mouth: wear('mouth', 'grin', '#d8476a'), dress: wear('dress', 'twirl', '#ff5fa2', '#ffe14d', 'hearts'), shoes: wear('shoes', 'sneaker', '#ffffff', '#ff5fa2'), socks: wear('socks', 'frill', '#ffffff', '#ff5fa2')},
     {...newLook('#7a4a2c'), hair: wear('hair', 'boxbraids', '#1d1719', '#8a4fe0'), mouth: wear('mouth', 'grin', '#c8506a'), top: wear('top', 'puff', '#8a4fe0', '#ffe14d', 'stars'), bottom: wear('bottom', 'tutu', '#1fb8b0', '#9ff0d3'), shoes: wear('shoes', 'boots', '#ffffff', '#8a4fe0')},
   ];
+  // Players 3 to 10: [skin, hair, eyes, clothes].
+  for (const [skin, hair, eyes, ...clothes] of [
+    ['#c98a5c', ['pixie', '#2a1a14', '#2a1a14'], 'round', ['top', 'startee', '#2f7de0', '#ffe14d'], ['bottom', 'jeans', '#33415f', '#ffffff'], ['shoes', 'hightop', '#ff7a2f', '#ffffff']],
+    ['#f0c4a0', ['pigtails', '#c9702f', '#1fb8b0'], 'round', ['bottom', 'overalls', '#2f9e5b', '#ffe14d'], ['top', 'tee', '#fff1bd', '#ff7a2f', 'stripes'], ['shoes', 'boots', '#ffd02e', '#2f9e5b']],
+    ['#6a3f26', ['mohawk', '#17110f', '#17110f'], 'round', ['top', 'hoodie', '#ff7a2f', '#ffffff'], ['bottom', 'joggers', '#2b2f45', '#ff7a2f'], ['shoes', 'sneaker', '#ffffff', '#ff7a2f']],
+    ['#e0a878', ['pony', '#3a2318', '#ffd02e'], 'lashes', ['dress', 'sun', '#ffd02e', '#ffffff', 'flowers'], ['shoes', 'sandals', '#c9702f', '#ffd02e']],
+    ['#a86c42', ['curlybob', '#2a1a14', '#2a1a14'], 'round', ['top', 'shirt', '#1fb8b0', '#ffffff', 'checks'], ['bottom', 'shorts', '#5b4f75', '#ffffff'], ['shoes', 'flats', '#e5257e', '#ffffff']],
+    ['#7a4a2c', ['afro', '#1d1719', '#ff5fa2'], 'lashes', ['dress', 'romper', '#e8432f', '#ffe14d', 'dots'], ['shoes', 'hightop', '#ffffff', '#e8432f']],
+    ['#f3cdb0', ['bob', '#1d1719', '#4fa8f5'], 'lashes', ['top', 'sailor', '#4fa8f5', '#ffffff'], ['bottom', 'pleat', '#2b3f8f', '#ffffff'], ['shoes', 'strap', '#2b3f8f', '#ffffff']],
+    ['#b07147', ['topbun', '#4a2c1c', '#8a4fe0'], 'lashes', ['top', 'sweater', '#a6d63a', '#ffffff', 'zigzag'], ['bottom', 'leggings', '#5226a0', '#a6d63a'], ['shoes', 'boots', '#8a4fe0', '#ffffff']],
+  ]) {
+    const L = {...newLook(skin), hair: wear('hair', ...hair), eyes: fresh('eyes', eyes), mouth: wear('mouth', 'grin', '#c8506a')};
+    delete L.top; delete L.bottom; for (const [slot, ...c] of clothes) L[slot] = wear(slot, ...c); STARTERS.push(L);
+  }
   delete STARTERS[0].top; delete STARTERS[0].bottom;
   // Drops anything the wardrobe doesn't know, so a look from another tablet always opens.
   const hex = v => /^#[0-9a-f]{6}$/i.test(v);
