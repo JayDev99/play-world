@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Our Town</title>
+<meta name="description" content="A 3D town two children share, on two tablets or side by side on one.">
+<meta name="theme-color" content="#5bbcf5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Our Town">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Chango&family=Shrikhand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+<canvas id="cv" aria-label="The town"></canvas>
+<div id="panes"></div>
+<p id="note" role="status" hidden></p>
+
+<main id="home">
+  <h1>Our Town</h1>
+  <div class="who">
+    <button data-play="0"><canvas width="300" height="300"></canvas><b></b></button>
+    <button data-play="1"><canvas width="300" height="300"></canvas><b></b></button>
+    <button data-play="2" class="both"><span aria-hidden="true"><i></i><i></i></span><b>Both of us here</b></button>
+  </div>
+  <p id="linkState"></p>
+  <button id="grown"><i></i><span>Grown-ups: hold 3 seconds</span></button>
+</main>
+
+<section id="parent" hidden>
+  <div class="card">
+    <h2>Grown-ups</h2>
+    <div class="names"><label>Player 1 is called<input id="n0" maxlength="14" autocomplete="off"></label><label>Player 2 is called<input id="n1" maxlength="14" autocomplete="off"></label></div>
+    <p class="small">Names stay on this tablet. They are never sent anywhere.</p>
+    <h3>Play on two tablets</h3>
+    <div id="linkBox"></div>
+    <label class="check"><input type="checkbox" id="snd"> Sound</label>
+    <button class="btn" id="done">Done</button>
+  </div>
+</section>
+
+<section id="place" hidden><header><button id="back" class="btn">Back to town</button><b id="placeName"></b></header><iframe id="frame" title="Game" allow="autoplay; fullscreen"></iframe></section>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../runway-stars/doll.js"></script>
+<script src="../runway-stars/wardrobe.js"></script>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="link.js"></script>
+<script src="people.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

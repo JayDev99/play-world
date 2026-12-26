@@ -32,3 +32,12 @@ A fourth, separate game in `oodles/`, with its own icon, install and offline cac
 - `goods.js` has the building kit and every item for sale; `store.js` has the store, shoppers, carts, checkout and rooms; `game.js` has the rules, controls and sound.
 - To add something to sell, add one `sell(...)` line in `goods.js`. Its shelf picture, colors, patterns and sizes come from that.
 - Bump `CACHE` in `oodles/sw.js` on each release.
+
+## Our Town
+
+The shared world, in `town/`, with its own icon, install and offline cache. Two children walk around one 3D town, see each other live, wave, high five, hug, dance, and look for ten stars together. The other games are its buildings and open inside it. Play on two tablets, or side by side on one.
+
+- `world.js` builds the town; `people.js` moves the characters (the models and clothes come from `runway-stars/doll.js` and `wardrobe.js`); `link.js` is the live link between tablets; `game.js` has the rules, controls and screens.
+- The live link uses a Firebase Realtime Database. Put its address in `config.js` and paste `database.rules.json` into the database's Rules. With no address, the town works on one tablet only.
+- Tablets meet with a 12-character family code. Only places, moves, outfits and found stars are sent, never names. A player's entry is deleted when their tablet leaves.
+- Bump `CACHE` in `town/sw.js` on each release, and also when `doll.js` or `wardrobe.js` change.
