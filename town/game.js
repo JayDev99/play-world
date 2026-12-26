@@ -1,6 +1,6 @@
 // Our Town: who is playing, walking about, doing things together, split screen, and going into the games.
 (() => {
-  const $ = id => document.getElementById(id), PI = Math.PI, SEATS = ['a', 'b'], TINT = ['#e5257e', '#7a3fd8'], DOT = 42;
+  const $ = id => document.getElementById(id), PI = Math.PI, MANY = Link.SEATS.length, TINT = ['#e5257e', '#7a3fd8', '#1b62c4', '#1f7f46', '#b84a08', '#8a6200', '#0d7a75', '#c22a1a', '#2b3f8f', '#5c6f12'], SOFT = ['#ffd3e6', '#ddccff', '#cfe3ff', '#cdf0d8', '#ffdcc2', '#fff1bd', '#c9f1ee', '#ffd0ca', '#d3dafa', '#e6f2bd'];
   const el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
   const toward = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * Math.min(1, k); };
 
@@ -8,6 +8,7 @@
   const KEY = 'ourtown-v1', save = {names: ['', ''], looks: [null, null], code: '', device: '', sound: true, found: 0, round: 1, got: {}};
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+  while (save.names.length < MANY) save.names.push(''); while (save.looks.length < MANY) save.looks.push(null);
   if (!save.device) save.device = Link.makeCode();
   const nameOf = i => save.names[i] || `Player ${i + 1}`, lookOf = i => People.tidy(save.looks[i] || People.STARTERS[i]);
 
@@ -30,28 +31,30 @@
   function size() { W = innerWidth; H = innerHeight; R.setPixelRatio(ratio); R.setSize(W, H, false); panes.forEach(layout); }
   addEventListener('resize', size);
 
-  /* ---------- the two players ---------- */
-  const people = [0, 1].map(seat => ({seat, here: false, local: false, x: 0, z: 0, y: 0, vy: 0, yaw: 0, walk: 0, floor: 0, em: null, k: 0, place: '', goal: null, to: null, look: '', P: null}));
+  /* ---------- the players ---------- */
+  const people = TINT.map((_, seat) => ({seat, seen: null, here: false, local: false, x: 0, z: 0, y: 0, vy: 0, yaw: 0, walk: 0, floor: 0, em: null, k: 0, place: '', goal: null, to: null, look: '', P: null}));
   const present = () => people.filter(p => p.here), out = () => people.filter(p => p.here && !p.place);
-  const mate = p => { const o = people[1 - p.seat]; return o.here ? o : null; };
+  const gap = (p, o) => Math.hypot(o.x - p.x, o.z - p.z), others = p => people.filter(o => o !== p && o.here).sort((a, b) => !!a.place - !!b.place || gap(p, a) - gap(p, b));
+  // The closest other player, or someone inside a game if nobody else is out.
+  const mate = p => others(p)[0] || null;
   function dress(p, look) { const s = JSON.stringify(look); if (p.P && p.look === s) return; if (p.P) dropDoll(p.P); p.look = s; p.P = People.dressed(look, ENV); Town.scene.add(p.P.root); place(p); }
   function place(p) { p.P.root.visible = p.here && !p.place; p.P.root.position.set(p.x, p.floor + p.y, p.z); p.P.root.rotation.y = p.yaw; }
-  function arrive(p, local) { p.here = true; p.local = local; p.place = ''; p.em = p.goal = p.to = null; p.x = p.seat ? 1.4 : -1.4; p.z = 6.4; p.y = p.vy = p.walk = 0; p.yaw = PI; }
+  function arrive(p, local) { p.here = true; p.local = local; p.place = ''; p.em = p.goal = p.to = null; p.x = (p.seat % 2 ? 1.4 : -1.4) * (1 + (p.seat >> 1) % 3); p.z = 6.4 + (p.seat > 5 ? 2.6 : 0); Town.push(p, .5); p.y = p.vy = p.walk = 0; p.yaw = PI; }
   function vanish(p) { p.here = false; if (p.P) p.P.root.visible = false; }
 
   /* ---------- doing things: some alone, some together ---------- */
   const DO = {wave: ['👋', 'Wave', 2], five: ['🙌', 'High five', 1.5, 1.28], hug: ['🤗', 'Hug', 2.6, .66], dance: ['💃', 'Dance', 5], follow: ['🤝', 'Follow me', 3], jump: ['⬆️', 'Jump', 0]};
-  function begin(p, what, side = 0) {
+  function begin(p, what, side = 0, o = null) {
     if (what === 'jump') { if (p.y <= 0) { p.vy = 8.6; if (p.local) sfx.jump(); } return; }
-    p.em = {what, t: 0, side, cheered: false}; if (what === 'wave' || what === 'follow') sfx.hello(); if (what === 'dance') tune([523, 659, 784, 659, 523, 659, 784, 1047], .16, .07);
+    p.em = {what, t: 0, side, o, cheered: false}; if (what === 'wave' || what === 'follow') sfx.hello(); if (what === 'dance') tune([523, 659, 784, 659, 523, 659, 784, 1047], .16, .07);
   }
-  // Both girls' halves of a high five or a hug start at once, facing each other.
-  function together(p, o, what) { const r = Math.atan2(o.x - p.x, o.z - p.z); if (p.local) p.yaw = r; else p.face = r; if (o.local) { o.goal = null; o.yaw = r + PI; } else o.face = r + PI; begin(p, what, 0); begin(o, what, 1); }
+  // Both players' halves of a high five or a hug start at once, facing each other.
+  function together(p, o, what) { const r = Math.atan2(o.x - p.x, o.z - p.z); if (p.local) p.yaw = r; else p.face = r; if (o.local) { o.goal = null; o.yaw = r + PI; } else o.face = r + PI; begin(p, what, 0, o); begin(o, what, 1, p); }
   function act(p, what) {
     if (p.place) return; const o = mate(p), pair = DO[what][3];
     if (!pair) { if (what !== 'jump') p.goal = null; begin(p, what); tell(p, what); return; }
     if (!o || o.place) return note(o ? `${nameOf(o.seat)} is in ${o.place}` : 'Nobody else is here yet');
-    p.goal = {who: o, near: pair, then: () => { tell(p, what); together(p, o, what); }}; p.em = null;
+    p.goal = {who: o, near: pair, then: () => { tell(p, what + ':' + o.seat); together(p, o, what); }}; p.em = null;
   }
   function tell(p, what) { p.said = what; p.k = p.k % 99999 + 1; }
 
@@ -88,9 +91,16 @@
     if (p.vy || p.y > 0) { p.vy -= 21 * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } }
     if (p.y === 0 && !p.vy && Town.onPad(p.x, p.z)) { p.vy = 12.5; if (p.local) sfx.boing(); }
     let pose = p.y > .25 ? 'air' : 'stand';
-    if (p.em) { const e = p.em, len = DO[e.what][2]; e.t += dt; if (DO[e.what][3]) { pose = e.what + e.side; if (!e.cheered && e.t > .3) { e.cheered = true; if (!e.side) { sfx[e.what === 'hug' ? 'hug' : 'clap'](); const o = people[1 - p.seat]; Town.burst((p.x + o.x) / 2, 3, (p.z + o.z) / 2, e.what === 'hug' ? 14 : 24, 3.6); } } } else if (p.y <= .25) pose = e.what; if (e.t > len) p.em = null; }
+    if (p.em) { const e = p.em, len = DO[e.what][2]; e.t += dt; if (DO[e.what][3]) { pose = e.what + e.side; if (!e.cheered && e.t > .3) { e.cheered = true; if (!e.side) { sfx[e.what === 'hug' ? 'hug' : 'clap'](); const o = e.o; Town.burst((p.x + o.x) / 2, 3, (p.z + o.z) / 2, e.what === 'hug' ? 14 : 24, 3.6); } } } else if (p.y <= .25) pose = e.what; if (e.t > len) p.em = null; }
     if (party > 0 && !p.em && pose === 'stand' && p.walk < .1) pose = 'cheer';
     place(p); People.animate(p.P, pose, t, dt, p.walk);
+  }
+
+  // In a full town only the closest players throw a shadow, redrawn every other frame. It keeps slower tablets smooth.
+  function shadows() {
+    const all = out(), mine = all.filter(p => p.local), close = p => Math.min(...mine.map(m => gap(m, p)));
+    const near = all.length > 5 && mine.length ? new Set([...all].sort((a, b) => close(a) - close(b)).slice(0, 5)) : new Set(all);
+    for (const p of all) { const on = near.has(p); if (p.P.shaded === on) continue; p.P.shaded = on; p.P.casts = p.P.casts || (() => { const l = []; p.P.root.traverse(o => { if (o.castShadow) l.push(o); }); return l; })(); p.P.casts.forEach(o => { o.castShadow = on; }); }
   }
 
   /* ---------- stars ---------- */
@@ -108,18 +118,19 @@
   const HOME_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.500 11.500H5V20h5v-5.500h4V20h5v-8.500h2.500z" fill="#3b1c5a"/></svg>';
   function makePane(p, i, n) {
     const box = el('div', 'pane' + (n > 1 ? ' split' : '')), cam = new T.PerspectiveCamera(50, 1, .1, 260), pane = {p, i, n, box, cam, yaw: PI, pitch: .24, joy: {x: 0, y: 0}, key: {x: 0, y: 0}, camEase: 0, at: null, tags: []};
-    box.innerHTML = `<div class="pill score" style="--c:${TINT[p.seat]}"></div><button class="leave" aria-label="Go to the start">${HOME_ICON}</button><button class="pill sister" style="--c:${TINT[1 - p.seat]}"></button>
+    box.innerHTML = `<div class="pill score" style="--c:${TINT[p.seat]}"></div><button class="leave" aria-label="Go to the start">${HOME_ICON}</button><button class="pill sister"></button>
       <button class="enter" hidden></button><div class="joy"><i></i></div><div class="acts">${Object.entries(DO).map(([k, [e, l]]) => `<button data-do="${k}"><i aria-hidden="true">${e}</i>${l}</button>`).join('')}</div>`;
     $('panes').append(box); const q = s => box.querySelector(s); pane.enter = q('.enter'); pane.sister = q('.sister'); pane.scoreEl = q('.score');
     q('.leave').onclick = () => { sfx.tap(); home(); };
     box.querySelectorAll('[data-do]').forEach(b => { b.onpointerdown = e => { e.stopPropagation(); act(p, b.dataset.do); }; b.onclick = e => { if (!e.detail) act(p, b.dataset.do); }; });
-    pane.sister.onclick = () => { const o = mate(p); if (!o || o.place) return; sfx.tap(); p.goal = {who: o, near: 2.2}; };
+    // Walks to the player it names. Already there? Then on to the next one.
+    pane.sister.onclick = () => { const all = others(p).filter(q => !q.place), o = all.find(q => gap(p, q) > 3.5) || all[0]; if (!o) return; sfx.tap(); p.goal = {who: o, near: 2.2}; };
     pane.enter.onclick = () => { if (pane.door) enter(p, pane.door); };
     const joy = q('.joy'), knob = joy.firstChild; let id = null;
     const pull = e => { const r = joy.getBoundingClientRect(), k = r.width / 2; let x = (e.clientX - r.left - k) / k, y = (e.clientY - r.top - k) / k; const d = Math.max(1, Math.hypot(x, y)); pane.joy = {x: x /= d, y: y /= d}; knob.style.transform = `translate(${x * k * .6}px,${y * k * .6}px)`; };
     joy.onpointerdown = e => { e.stopPropagation(); id = e.pointerId; joy.setPointerCapture(id); pull(e); }; joy.onpointermove = e => { if (e.pointerId === id) pull(e); };
     joy.onpointerup = joy.onpointercancel = joy.onlostpointercapture = e => { if (e.pointerId !== id) return; id = null; pane.joy = {x: 0, y: 0}; knob.style.transform = ''; };
-    // Drag to look around, tap the ground to walk there, tap the other girl to go to her.
+    // Drag to look around, tap the ground to walk there, tap another player to go to them.
     let down = null;
     box.onpointerdown = e => { if (e.target !== box) return; down = {id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, t: performance.now()}; box.setPointerCapture(e.pointerId); };
     box.onpointermove = e => { if (!down || e.pointerId !== down.id) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; down.far += Math.hypot(dx, dy); down.x = e.clientX; down.y = e.clientY; if (down.far > 10) { pane.yaw += dx * .007; pane.pitch = clamp(pane.pitch + dy * .004, .04, .75); pane.camEase = 2.5; } };
@@ -133,15 +144,15 @@
   }
   const ray = new T.Raycaster(), pt = new T.Vector2(), ground = new T.Plane(new T.Vector3(0, 1, 0), 0), v = new T.Vector3();
   function tapped(pane, e) {
-    const [x, y, w, h] = pane.r, p = pane.p; pt.set((e.clientX - x) / w * 2 - 1, 1 - (e.clientY - y) / h * 2); ray.setFromCamera(pt, pane.cam); const o = mate(p);
-    if (o && !o.place && ray.ray.distanceToPoint(v.set(o.x, 1.8, o.z)) < 1.1) { p.goal = {who: o, near: 2.2}; return sfx.tap(); }
+    const [x, y, w, h] = pane.r, p = pane.p; pt.set((e.clientX - x) / w * 2 - 1, 1 - (e.clientY - y) / h * 2); ray.setFromCamera(pt, pane.cam); const o = others(p).find(q => !q.place && ray.ray.distanceToPoint(v.set(q.x, 1.8, q.z)) < 1.1);
+    if (o) { p.goal = {who: o, near: 2.2}; return sfx.tap(); }
     if (ray.ray.intersectPlane(ground, v) && Math.hypot(v.x, v.z) < 46) { p.goal = {x: v.x, z: v.z}; Town.push(p.goal, .6); p.em = null; sfx.tap(); }
   }
   function score(pane) { pane.scoreEl.textContent = `⭐ ${Object.keys(save.got).length} of ${Town.STARS}`; }
   const WALKING = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
   function drawPane(pane, dt) {
     const p = pane.p, cam = pane.cam; if (p.walk > .15 && pane.camEase <= 0) { let d = (p.yaw - pane.yaw) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; if (Math.abs(d) < 2.4) pane.yaw += d * Math.min(1, dt * 1.3); }
-    // Step back a little when the girls stand together, so both fit in the picture.
+    // Step back a little when players stand together, so both fit in the picture.
     const o = mate(p), far = (o && !o.place ? clamp(9.6 - Math.hypot(o.x - p.x, o.z - p.z) * .15, 8, 9.6) : 8) * (cam.aspect < 1 ? 1.12 : 1), c = Math.cos(pane.pitch), want = new T.Vector3(p.x, p.floor + p.y * .5 + 2.5, p.z);
     pane.at = pane.at ? pane.at.lerp(want, Math.min(1, dt * 9)) : want; cam.position.set(pane.at.x - Math.sin(pane.yaw) * c * far, Math.max(.6, pane.at.y + Math.sin(pane.pitch) * far), pane.at.z - Math.cos(pane.yaw) * c * far);
     // Come closer instead of looking through a wall.
@@ -149,7 +160,7 @@
     const door = p.place ? null : Town.doors.find(d => Math.hypot(d.x - p.x, d.z - p.z) < 2.9); if (door !== pane.door) { pane.door = door; pane.enter.hidden = !door; if (door) pane.enter.innerHTML = `${door.label}<small>${door.name}</small>`; }
     const [, , w, h] = pane.r;
     for (const {o: q, t, s} of pane.tags) { const vis = q.here && !q.place; let show = false; if (vis) { v.set(q.x, q.floor + q.y + 3.55, q.z).project(cam); show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; } t.hidden = !show || q === p; s.hidden = !show || !(q.em && q.em.what === 'follow'); if (show) { const at = `translate(${(v.x + 1) / 2 * w}px,${(1 - v.y) / 2 * h}px) translate(-50%,-100%)`; t.style.transform = at; s.style.transform = at + ' translateY(-34px)'; } }
-    let text = 'On my own'; if (o) { if (o.place) text = `${nameOf(o.seat)} is in ${o.place}`; else { const d = Math.hypot(o.x - p.x, o.z - p.z), a = pane.yaw - Math.atan2(o.x - p.x, o.z - p.z); text = d < 7 ? `${nameOf(o.seat)} is here` : `Find ${nameOf(o.seat)} <u>${WALKING[(Math.round(a / (PI / 4)) % 8 + 8) % 8]}</u>`; } } else if (Link.joined) text = linkNote === 'on' ? `Waiting for ${nameOf(1 - p.seat)}` : 'Joining…';
+    let text = 'On my own'; const n = present().length; pane.sister.style.setProperty('--c', TINT[(o || p).seat]); if (o) { if (o.place) text = `${nameOf(o.seat)} is in ${o.place}`; else { const d = Math.hypot(o.x - p.x, o.z - p.z), a = pane.yaw - Math.atan2(o.x - p.x, o.z - p.z); text = d < 7 ? `${nameOf(o.seat)} is here` : `Find ${nameOf(o.seat)} <u>${WALKING[(Math.round(a / (PI / 4)) % 8 + 8) % 8]}</u>`; } if (n > 2) text += ` · ${n} playing`; } else if (Link.joined) text = linkNote === 'on' ? 'Waiting for the others' : 'Joining…';
     if (pane.text !== text) { pane.text = text; pane.sister.innerHTML = ''; text.split(/(<u>.<\/u>)/).forEach(x => { const m = /^<u>(.)<\/u>$/.exec(x); if (m) { const u = document.createElement('u'); u.textContent = m[1]; pane.sister.append(u); } else if (x) pane.sister.append(x); }); }
   }
 
@@ -166,20 +177,22 @@
   }
   $('back').onclick = () => { sfx.tap(); leaveGame(); };
 
-  /* ---------- the other tablet ---------- */
-  let linkNote = '', sendT = 0, seenK = null;
+  /* ---------- the other tablets ---------- */
+  let linkNote = '', sendT = 0;
   const round2 = n => Math.round(n * 100) / 100;
-  function send(now) { const p = people.find(q => q.local && q.here); if (!p || !Link.joined || !now && performance.now() - sendT < 125) return; sendT = performance.now(); Link.send(mine(p)); }
+  // A full town sends a little less often, to stay well inside the free plan.
+  function send(now) { if (!playing || !Link.joined || !now && performance.now() - sendT < (present().length > 4 ? 220 : 125)) return; sendT = performance.now(); for (const p of people) if (p.here && p.local) Link.send(p.seat, mine(p)); }
   const mine = p => ({x: round2(p.x), z: round2(p.z), r: round2(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw))), v: p.walk < .05 ? 0 : Math.round(p.walk * 10) / 10, e: p.said || '', k: p.k, w: p.place, l: p.look});
-  Link.on.status = s => { linkNote = s; if (s === 'refused') note('The link to the other tablet isn\'t working. Ask a grown-up.', 5); };
-  Link.on.taken = () => { const p = people.find(q => q.local && q.here); home(); if (p) note(`${nameOf(p.seat)} is already playing on the other tablet`, 5); };
-  Link.on.other = s => {
-    const me = people.find(q => q.local && q.here); if (!me) return; const o = people[1 - me.seat];
-    if (!s || typeof s.x !== 'number' || typeof s.z !== 'number') { if (o.here) { vanish(o); note(`${nameOf(o.seat)} went home`); } seenK = null; return; }
+  Link.on.status = s => { linkNote = s; if (s === 'refused') note('The link to the other tablets isn\'t working. Ask a grown-up.', 5); };
+  Link.on.taken = i => { home(); note(`${nameOf(i)} is already playing on another tablet. Pick someone else!`, 5); };
+  Link.on.other = (i, s) => {
+    const o = people[i]; if (!playing || o.local && o.here) return;
+    if (!s || typeof s.x !== 'number' || typeof s.z !== 'number') { if (o.here) { vanish(o); note(`${nameOf(o.seat)} went home`); } o.seen = null; return; }
     const at = {x: clamp(s.x, -60, 60), z: clamp(s.z, -60, 60), r: +s.r || 0, v: clamp(+s.v || 0, 0, 1)}, isNew = !o.here;
     if (isNew) { arrive(o, false); Object.assign(o, {x: at.x, z: at.z, yaw: at.r}); note(`${nameOf(o.seat)} is here!`); sfx.hello(); }
     o.to = at; if (s.l !== o.look || !o.P) { let l = null; try { l = JSON.parse(s.l); } catch (e) {} dress(o, People.tidy(l || People.STARTERS[o.seat])); o.look = s.l; } o.place = s.w ? (Town.doors.find(d => d.name === s.w) || {name: 'a game'}).name : '';
-    if (seenK !== null && s.k !== seenK && Object.hasOwn(DO, s.e)) DO[s.e][3] && !me.place ? together(o, me, s.e) : DO[s.e][3] || begin(o, s.e); seenK = s.k;
+    // 'wave' is for everyone, 'hug:3' is with one other player.
+    const [what, w] = String(s.e || '').split(':'), q = people[w]; if (o.seen !== null && s.k !== o.seen && Object.hasOwn(DO, what)) { if (!DO[what][3]) begin(o, what); else if (q && q !== o && q.here && !q.place && q.P) together(o, q, what); } o.seen = s.k;
   };
   Link.on.stars = s => {
     const r = s && Number.isInteger(s.r) ? s.r : 1, got = {}; for (const k in s && s.g || {}) if (/^s[0-9]$/.test(k)) got[k] = true;
@@ -190,9 +203,9 @@
   /* ---------- starting and stopping ---------- */
   let playing = false;
   function play(who) {
-    sfx.tap(); const seats = who === 2 ? [0, 1] : [who]; people.forEach(vanish); $('panes').textContent = ''; document.body.dataset.screen = 'town'; $('note').hidden = true;
-    seats.forEach(i => { arrive(people[i], true); dress(people[i], lookOf(i)); }); panes = seats.map((s, i) => makePane(people[s], i, seats.length)); playing = true; party = 0; seenK = null; linkNote = ''; size();
-    if (who < 2 && save.code) Link.join(save.code, SEATS[who], save.device, mine(people[who])); layStars();
+    sfx.tap(); const seats = who === 'both' ? [0, 1] : [+who]; people.forEach(vanish); $('panes').textContent = ''; document.body.dataset.screen = 'town'; $('note').hidden = true;
+    seats.forEach(i => { arrive(people[i], true); dress(people[i], lookOf(i)); }); panes = seats.map((s, i) => makePane(people[s], i, seats.length)); playing = true; party = 0; people.forEach(p => { p.seen = null; }); linkNote = ''; size();
+    if (save.code) Link.join(save.code, save.device, Object.fromEntries(seats.map(i => [i, mine(people[i])]))); layStars();
     if (!keepAwake) wake();
   }
   function home() { Link.leave(); playing = false; people.forEach(vanish); panes = []; $('panes').textContent = ''; document.body.dataset.screen = 'home'; drawHome(); }
@@ -206,25 +219,33 @@
   /* ---------- home and the grown-ups' page ---------- */
   function portrait(i) {
     const c = document.querySelector(`[data-play="${i}"] canvas`), p = people[i]; dress(p, lookOf(i)); const s = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 20); s.add(new T.HemisphereLight('#ffffff', '#ffd9c8', 1.3)); const d = new T.DirectionalLight('#fff6ea', 1.6); d.position.set(2, 5, 6); s.add(d);
-    const r = p.P.root; r.visible = true; r.position.set(0, 0, 0); r.rotation.y = i ? -.25 : .25; for (let k = 0; k < 3; k++) People.animate(p.P, 'wave', .75, .5); s.add(r); cam.position.set(0, 2.6, 5.4); cam.lookAt(0, 2.3, 0); R.setRenderTarget(null); R.setPixelRatio(1); R.setSize(300, 300, false); R.setScissorTest(false); R.setViewport(0, 0, 300, 300); R.setClearColor(0, 0); R.clear(); R.render(s, cam);
-    const k = c.getContext('2d'); k.clearRect(0, 0, 300, 300); k.fillStyle = i ? '#ddccff' : '#ffd3e6'; k.fillRect(0, 0, 300, 300); k.drawImage(cv, 0, 0, 300, 300); Town.scene.add(r); r.visible = false;
+    const r = p.P.root; r.visible = true; r.position.set(0, 0, 0); r.rotation.y = i % 2 ? -.25 : .25; for (let k = 0; k < 3; k++) People.animate(p.P, 'wave', .75, .5); s.add(r); cam.position.set(0, 2.6, 5.4); cam.lookAt(0, 2.3, 0); R.setRenderTarget(null); R.setPixelRatio(1); R.setSize(300, 300, false); R.setScissorTest(false); R.setViewport(0, 0, 300, 300); R.setClearColor(0, 0); R.clear(); R.render(s, cam);
+    const k = c.getContext('2d'); k.clearRect(0, 0, 300, 300); k.fillStyle = SOFT[i]; k.fillRect(0, 0, 300, 300); k.drawImage(cv, 0, 0, 300, 300); Town.scene.add(r); r.visible = false;
   }
-  function drawHome() { [0, 1].forEach(i => { portrait(i); document.querySelector(`[data-play="${i}"] b`).textContent = nameOf(i); }); $('linkState').textContent = Link.ready && save.code ? 'Pick your player. The other tablet can join you.' : ''; size(); }
-  document.querySelectorAll('[data-play]').forEach(b => { b.onclick = () => play(+b.dataset.play); });
+  // Two players side by side need nothing. With a family code there is room for everyone.
+  const both = document.querySelector('.both'), linked = () => !!(Link.ready && save.code);
+  function drawHome() {
+    const who = document.querySelector('.who'), n = linked() ? MANY : 2; who.classList.toggle('many', n > 2); who.querySelectorAll('[data-play]').forEach(b => { if (+b.dataset.play >= n) b.remove(); });
+    for (let i = 0; i < n; i++) { if (!who.querySelector(`[data-play="${i}"]`)) { const b = el('button', '', '<canvas width="300" height="300"></canvas><b></b>'); b.dataset.play = i; both.before(b); } portrait(i); who.querySelector(`[data-play="${i}"] b`).textContent = nameOf(i); }
+    $('linkState').textContent = linked() ? 'Everyone picks a different player.' : ''; size();
+  }
+  document.querySelector('.who').onclick = e => { const b = e.target.closest('[data-play]'); if (b) play(b.dataset.play); };
   let holdT = 0; const G = $('grown'); G.onpointerdown = () => { G.classList.add('on'); holdT = setTimeout(openParent, 3000); }; G.onpointerup = G.onpointerleave = G.onpointercancel = () => { G.classList.remove('on'); clearTimeout(holdT); }; G.onkeydown = e => { if (e.key === 'Enter' && !e.repeat) G.onpointerdown(); }; G.onkeyup = G.onpointerup; G.oncontextmenu = e => e.preventDefault();
-  function openParent() { G.classList.remove('on'); $('n0').value = save.names[0]; $('n1').value = save.names[1]; $('snd').checked = save.sound; $('parent').hidden = false; drawLink(); }
+  function openParent() { G.classList.remove('on'); drawNames(); $('snd').checked = save.sound; $('parent').hidden = false; drawLink(); }
+  function drawNames() { const box = document.querySelector('.names'), n = linked() ? MANY : 2; for (let i = box.children.length; i < n; i++) { const l = el('label', '', `Player ${i + 1} is called`), x = el('input', ''); x.id = 'n' + i; x.maxLength = 14; x.autocomplete = 'off'; x.value = save.names[i]; l.append(x); box.append(l); } while (box.children.length > n) box.lastChild.remove(); }
   function drawLink(msg = '') {
+    drawNames();
     const b = $('linkBox'); b.textContent = ''; const say = t => b.append(Object.assign(el('p', 'small'), {textContent: t})), btn = (t, fn, plain) => { const x = Object.assign(el('button', 'btn' + (plain ? ' plain' : '')), {textContent: t}); x.onclick = fn; return x; }, row = (...x) => { const r = el('div', 'row'); r.append(...x); b.append(r); };
-    if (!Link.ready) return say('This isn\'t switched on yet. Both girls can play side by side on this tablet for now.');
-    if (save.code) { say('Type this family code on the other tablet. Then each girl picks her own player.'); b.append(Object.assign(el('p', 'code'), {textContent: Link.pretty(save.code)})); say('Keep it in the family: anyone with this code can walk into your town.'); return row(btn('Stop linking', () => { save.code = ''; store(); drawLink(); }, true)); }
-    say('Make a family code here, or type the one from the other tablet.'); const i = el('input', ''); i.id = 'code'; i.placeholder = 'ABCD-EFGH-JKMN'; i.maxLength = 16; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Family code'); b.append(i); if (msg) say(msg);
+    if (!Link.ready) return say('This isn\'t switched on yet. Two players can play side by side on this tablet for now.');
+    if (save.code) { say(`Type this family code on the other tablets. Up to ${MANY} people can play, and everyone picks a different player.`); b.append(Object.assign(el('p', 'code'), {textContent: Link.pretty(save.code)})); say('Keep it in the family: anyone with this code can walk into your town.'); return row(btn('Stop linking', () => { save.code = ''; store(); drawLink(); }, true)); }
+    say('Make a family code here, or type the one from another tablet.'); const i = el('input', ''); i.id = 'code'; i.placeholder = 'ABCD-EFGH-JKMN'; i.maxLength = 16; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Family code'); b.append(i); if (msg) say(msg);
     row(btn('Use this code', () => { const c = Link.clean(i.value); if (!Link.valid(c)) return drawLink('That code doesn\'t look right. It has 12 letters and numbers.'); save.code = c; store(); drawLink(); }), btn('Make a new code', () => { save.code = Link.makeCode(); store(); drawLink(); }, true));
   }
-  $('done').onclick = () => { save.names = ['n0', 'n1'].map(i => $(i).value.trim().slice(0, 14)); save.sound = $('snd').checked; store(); $('parent').hidden = true; drawHome(); };
+  $('done').onclick = () => { save.names = save.names.map((was, i) => $('n' + i) ? $('n' + i).value.trim().slice(0, 14) : was); save.sound = $('snd').checked; store(); $('parent').hidden = true; drawHome(); };
   let noteT = 0; function note(text, sec = 2.6) { $('note').textContent = text; $('note').hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { $('note').hidden = true; }, sec * 1000); }
 
   /* ---------- every frame ---------- */
-  let last = performance.now(), time = 0, slow = 0, spin = 0; const homeCam = new T.PerspectiveCamera(46, 1, .1, 260);
+  let last = performance.now(), time = 0, slow = 0, spin = 0, beat = false; const homeCam = new T.PerspectiveCamera(46, 1, .1, 260);
   function frame(now) {
     requestAnimationFrame(frame); const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now; if (document.hidden) return; tick(dt);
     // On a tablet that can't keep up, draw a little less sharply.
@@ -232,8 +253,8 @@
   }
   function tick(dt) { send(); if (!inside) step(dt); }
   function step(dt) {
-    time += dt; if (playing) { for (const p of out()) { p.local ? drive(p, panes.find(q => q.p === p), dt) : follow(p, dt); } for (const p of out()) body(p, dt, time); people.forEach(p => { if (p.P && p.here && p.place) p.P.root.visible = false; }); collect(); partyOn(dt); }
-    Town.update(dt, time, out()); Town.sun.target.position.set(0, 0, 0); R.shadowMap.needsUpdate = true; R.setScissorTest(true);
+    time += dt; if (playing) { for (const p of out()) { p.local ? drive(p, panes.find(q => q.p === p), dt) : follow(p, dt); } for (const p of out()) body(p, dt, time); people.forEach(p => { if (p.P && p.here && p.place) p.P.root.visible = false; }); shadows(); collect(); partyOn(dt); }
+    Town.update(dt, time, out()); Town.sun.target.position.set(0, 0, 0); R.shadowMap.needsUpdate = present().length < 6 || (beat = !beat); R.setScissorTest(true);
     const draw = (cam, [x, y, w, h]) => { R.setViewport(x, H - y - h, w, h); R.setScissor(x, H - y - h, w, h); R.render(Town.scene, cam); };
     R.clear(); if (playing) panes.forEach(p => { drawPane(p, dt); draw(p.cam, p.r); }); else { spin += dt * .05; homeCam.aspect = W / H; homeCam.updateProjectionMatrix(); homeCam.position.set(Math.sin(spin) * 31, 13, Math.cos(spin) * 31); homeCam.lookAt(0, 5, 0); draw(homeCam, [0, 0, W, H]); }
   }

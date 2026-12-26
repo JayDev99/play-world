@@ -1,7 +1,7 @@
 // Our Town service worker: keeps the whole game working offline.
 // Other games live on the same site, so only touch caches that start with our own name.
 // The characters and clothes come from ../runway-stars: bump CACHE here too when doll.js or wardrobe.js change.
-const PREFIX = 'ourtown-', CACHE = PREFIX + 'v1';
+const PREFIX = 'ourtown-', CACHE = PREFIX + 'v2';
 const FILES = ['./', './index.html', './style.css', './config.js', './link.js', './people.js', './world.js', './game.js', './manifest.webmanifest',
   './vendor/firebase-app-compat.js', './vendor/firebase-database-compat.js', '../vendor/three.min.js', '../runway-stars/doll.js', '../runway-stars/wardrobe.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
